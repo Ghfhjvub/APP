@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NexusFlow App</title>
+    <style>
+        /* --- إعدادات الثبات والخطوط --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body, html { height: 100%; width: 100%; overflow: hidden; background-color: #ffffff; color: #000000; position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
+
+        /* --- متغيرات الألوان --- */
+        :root { --bg-color: #ffffff; --text-color: #000000; --header-bg: #ffffff; --search-bg: #f5f5f5; --nav-bg: #ffffff; --icon-color: #333333; --muted-text: #888888; --border-color: rgba(0,0,0,0.1); --shadow-color: rgba(0,0,0,0.05); --card-bg: #fafafa; --accent-color: #007AFF; --accent-hover: #0051D5; }
+        body.dark-mode { --bg-color: #121212; --text-color: #ffffff; --header-bg: #121212; --search-bg: #2c2c2c; --nav-bg: #1e1e1e; --icon-color: #ffffff; --muted-text: #aaaaaa; --border-color: rgba(255,255,255,0.1); --shadow-color: rgba(0,0,0,0.3); --card-bg: #1e1e1e; --accent-color: #0A84FF; --accent-hover: #409CFF; }
+
+        /* --- الهيدر --- */
+        .app-header { position: absolute; top: 0; left: 0; right: 0; height: 120px; padding: 20px; z-index: 20; background: var(--header-bg); transition: background 0.3s; }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .app-name { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+        .user-avatar { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: #eee; border: 1px solid var(--border-color); }
+        .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .search-row { display: flex; align-items: center; gap: 12px; }
+        .settings-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--search-bg); border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .settings-btn svg { width: 22px; height: 22px; fill: var(--icon-color); }
+        .search-bar { flex: 1; background: var(--search-bg); border-radius: 25px; height: 48px; display: flex; align-items: center; padding: 0 15px; }
+        .search-bar svg { width: 20px; height: 20px; fill: var(--muted-text); margin-right: 10px; }
+        [dir="rtl"] .search-bar svg { margin-right: 0; margin-left: 10px; }
+        .search-bar input { border: none; background: transparent; width: 100%; outline: none; font-size: 16px; color: var(--text-color); }
+        .search-bar input::placeholder { color: var(--muted-text); }
+
+        /* --- القوائم المنبثقة العلوية --- */
+        .settings-popup { position: absolute; top: 140px; left: 20px; width: 220px; background: var(--nav-bg); backdrop-filter: blur(20px); border-radius: 16px; box-shadow: 0 10px 40px var(--shadow-color); border: 1px solid var(--border-color); padding: 8px 0; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); z-index: 100; }
+        [dir="rtl"] .settings-popup { left: auto; right: 20px; }
+        .settings-popup.active { opacity: 1; visibility: visible; transform: translateY(0); }
+        .popup-item { padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--text-color); cursor: pointer; position: relative; }
+        .popup-item:hover { background: rgba(128,128,128,0.05); }
+        .popup-item:not(:last-child) { border-bottom: 1px solid var(--border-color); }
+        .language-submenu { position: absolute; left: 100%; top: 0; width: 140px; background: var(--nav-bg); backdrop-filter: blur(20px); border-radius: 12px; box-shadow: 0 5px 20px var(--shadow-color); border: 1px solid var(--border-color); padding: 5px 0; opacity: 0; visibility: hidden; transform: translateX(-10px); transition: all 0.3s ease; z-index: 101; }
+        [dir="rtl"] .language-submenu { left: auto; right: 100%; transform: translateX(10px); }
+        .popup-item.has-submenu:hover .language-submenu { opacity: 1; visibility: visible; transform: translateX(0); }
+        .submenu-item { padding: 10px 15px; font-size: 13px; color: var(--text-color); cursor: pointer; }
+        .toggle-switch { width: 40px; height: 22px; background: #ccc; border-radius: 22px; position: relative; transition: 0.3s; }
+        .toggle-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: 0.3s; }
+        .toggle-switch.on { background: #000; }
+        body.dark-mode .toggle-switch.on { background: #fff; }
+        .toggle-switch.on::after { left: 21px; }
+        body.dark-mode .toggle-switch.on::after { background: #000; }
+
+        /* --- منطقة المحتوى الرئيسية --- */
+        .main-content { position: absolute; top: 120px; bottom: 90px; left: 0; right: 0; z-index: 5; overflow: hidden; }
+        .page-section { display: none; width: 100%; height: 100%; animation: fadeInPage 0.4s ease forwards; }
+        .page-section.scrollable { display: none; flex-direction: column; }
+        .page-section.active { display: flex; align-items: center; justify-content: center; }
+        .page-section.scrollable.active { display: flex; }
+        @keyframes fadeInPage { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        /* --- تصميم الشبكة والبطاقات الموحد --- */
+        .scroll-container { width: 100%; height: 100%; overflow-y: auto; padding: 15px; scrollbar-width: none; }
+        .scroll-container::-webkit-scrollbar { display: none; }
+        .cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; width: 100%; }
+        .card { background: var(--card-bg); border-radius: 20px; padding: 12px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; min-height: 220px; cursor: pointer; transition: transform 0.2s; }
+        .card:active { transform: scale(0.97); }
+        .card-img-wrapper { width: 100%; aspect-ratio: 1/1; border-radius: 16px; overflow: hidden; background: #eee; position: relative; }
+        .card-img { width: 100%; height: 100%; object-fit: cover; }
+        .card-info { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .card-title { font-size: 13px; font-weight: 600; color: var(--text-color); line-height: 1.3; }
+        .stars { display: flex; gap: 2px; }
+        .star { width: 12px; height: 12px; fill: #FFD700; }
+        .star.empty { fill: #ddd; }
+        body.dark-mode .star.empty { fill: #444; }
+        .action-btn { margin-top: auto; padding: 10px; border-radius: 12px; border: none; background: #000; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 5px; transition: transform 0.1s; text-decoration: none; }
+        body.dark-mode .action-btn { background: #fff; color: #000; }
+        .action-btn:active { transform: scale(0.95); }
+        .btn-stars { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .btn-star-particle { position: absolute; width: 3px; height: 3px; background: #FFD700; border-radius: 50%; opacity: 0; animation: floatStar 2s infinite linear; }
+        body.dark-mode .btn-star-particle { background: #000; }
+        @keyframes floatStar { 0% { transform: translateY(10px) scale(0); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-15px) scale(1.5); opacity: 0; } }
+        .explore-btn { width: 100%; }
+        .order-btn { width: 100%; background: #25D366 !important; color: #fff !important; }
+
+        /* --- صفحة الإعدادات السفلية --- */
+        .settings-list { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 5px; }
+        .settings-item { background: var(--card-bg); padding: 16px; border-radius: 16px; border: 1px solid var(--border-color); display: flex; align-items: center; gap: 15px; cursor: pointer; transition: 0.2s; }
+        .settings-item:hover { transform: translateX(5px); }
+        [dir="rtl"] .settings-item:hover { transform: translateX(-5px); }
+        .settings-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--search-bg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .settings-icon svg { width: 20px; height: 20px; fill: var(--icon-color); }
+        .settings-text { font-size: 15px; font-weight: 500; color: var(--text-color); flex: 1; }
+        .whatsapp-btn { background: #25D366 !important; color: #fff !important; border: none; }
+        .whatsapp-btn .settings-icon { background: rgba(255,255,255,0.2); }
+        .whatsapp-btn .settings-icon svg { fill: #fff; }
+        .whatsapp-btn .settings-text { color: #fff; }
+        .social-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 15px; width: 100%; }
+        .social-icon { width: 100%; aspect-ratio: 1/1; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .social-icon svg { width: 22px; height: 22px; fill: var(--icon-color); }
+
+        /* --- شريط التنقل السفلي --- */
+        .bottom-nav { position: absolute; bottom: 20px; left: 20px; right: 20px; height: 70px; background: var(--nav-bg); border-radius: 25px; box-shadow: 0 5px 25px var(--shadow-color); display: flex; justify-content: space-around; align-items: center; z-index: 30; border: 1px solid var(--border-color); transition: background 0.3s; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted-text); text-decoration: none; width: 25%; height: 100%; transition: color 0.3s; }
+        .nav-item svg { width: 24px; height: 24px; fill: currentColor; transition: transform 0.2s; }
+        .nav-item span { font-size: 9px; font-weight: 500; text-align: center; line-height: 1.1; }
+        .nav-item.active { color: var(--text-color); }
+        .nav-item.active svg { transform: translateY(-2px); }
+
+        /* --- نافذة عرض الكود والرسائل (Modal) --- */
+        .code-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .code-modal.active { display: flex; animation: fadeInPage 0.2s ease; }
+        .modal-content { background: var(--bg-color); width: 100%; max-width: 400px; border-radius: 20px; padding: 20px; border: 1px solid var(--border-color); box-shadow: 0 10px 40px rgba(0,0,0,0.2); position: relative; max-height: 85vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .modal-title { font-size: 18px; font-weight: 700; }
+        .close-modal { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--muted-text); }
+        .code-tabs { display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--border-color); }
+        .code-tab { padding: 8px 20px; background: none; border: none; cursor: pointer; font-weight: 600; color: var(--muted-text); border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.3s; font-size: 13px; }
+        .code-tab.active { color: var(--accent-color); border-bottom-color: var(--accent-color); }
+        .code-section { display: none; }
+        .code-section.active { display: block; }
+        .code-preview-area { background: var(--search-bg); padding: 15px; border-radius: 12px; font-family: 'Courier New', monospace; font-size: 12px; color: var(--text-color); white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); margin-bottom: 15px; user-select: text; }
+        .copy-btn { width: 100%; padding: 12px; background: var(--accent-color); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .copy-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .copy-btn.copied { background: #28a745; }
+
+        /* --- شريط التبويبات في قسم المكونات --- */
+        .components-tabs { display: flex; gap: 8px; padding: 10px 0 15px 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .components-tabs::-webkit-scrollbar { display: none; }
+        .comp-tab { padding: 8px 16px; background: var(--search-bg); border: 1px solid var(--border-color); border-radius: 20px; font-size: 12px; font-weight: 600; color: var(--muted-text); cursor: pointer; white-space: nowrap; transition: all 0.3s; flex-shrink: 0; }
+        .comp-tab.active { background: var(--accent-color); color: white; border-color: var(--accent-color); }
+
+        /* --- أزرار التنقل بين الصفحات --- */
+        .pagination-controls { display: flex; justify-content: space-between; align-items: center; padding: 15px 5px; margin-top: 15px; gap: 10px; }
+        .pagination-btn { padding: 10px 18px; background: var(--accent-color); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 13px; display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
+        .pagination-btn:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-2px); }
+        .pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .pagination-btn svg { width: 16px; height: 16px; fill: white; }
+        .page-info { font-size: 12px; color: var(--muted-text); font-weight: 600; text-align: center; padding: 0 8px; flex-shrink: 0; }
+
+        /* --- عناصر العرض داخل قسم المكونات --- */
+        .component-preview { width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.03) 10px, rgba(0,0,0,0.03) 20px); border-radius: 12px; margin-bottom: 10px; }
+        body.dark-mode .component-preview { background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.03) 10px, rgba(255,255,255,0.03) 20px); }
+
+        .about-text { font-size: 14px; line-height: 1.6; color: var(--text-color); text-align: center; }
+        .welcome-badge { background: var(--accent-color); color: white; padding: 5px 15px; border-radius: 20px; display: inline-block; margin-bottom: 10px; font-size: 12px; }
+
+        .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--text-color); color: var(--bg-color); padding: 12px 20px; border-radius: 25px; font-size: 13px; font-weight: 600; z-index: 300; opacity: 0; transition: all 0.3s ease; box-shadow: 0 5px 20px rgba(0,0,0,0.3); }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <div class="header-top">
+            <div class="app-name" data-i18n="appName">CYBEX</div>
+            <div class="user-avatar">
+                <img src="3.jpg" alt="User Logo">
+            </div>
+        </div>
+        <div class="search-row">
+            <button class="settings-btn" id="settingsBtn">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            </button>
+            <div class="search-bar">
+                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <input type="text" placeholder="Search..." data-i18n-placeholder="searchPlaceholder">
+            </div>
+        </div>
+    </header>
+
+    <div class="settings-popup" id="settingsPopup">
+        <div class="popup-item has-submenu">
+            <span data-i18n="language">Language</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--muted-text)"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            <div class="language-submenu">
+                <div class="submenu-item" onclick="changeLang('ar')">العربية</div>
+                <div class="submenu-item" onclick="changeLang('es')">Español</div>
+                <div class="submenu-item" onclick="changeLang('fr')">Français</div>
+                <div class="submenu-item" onclick="changeLang('en')">English</div>
+            </div>
+        </div>
+        <div class="popup-item">
+            <span data-i18n="darkMode">Dark Mode</span>
+            <div class="toggle-switch" id="darkModeToggle"></div>
+        </div>
+        <div class="popup-item">
+            <span data-i18n="contactCompany">Contact Company</span>
+        </div>
+    </div>
+
+    <main class="main-content">
+        <section id="page-apps" class="page-section active scrollable">
+            <div class="scroll-container">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="5.png" class="card-img" alt="App"></div>
+                        <div class="card-info">
+                            <div class="card-title">GTA 5 REMOVE MOD</div>
+                            <div class="stars">
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star empty" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                            </div>
+                            <button class="action-btn" onclick="downloadFile('03e0ba-GTA V Mod Remove Tool.zip')">Download<div class="btn-stars"><div class="btn-star-particle" style="left:20%; animation-delay:0s;"></div><div class="btn-star-particle" style="left:50%; animation-delay:0.5s;"></div><div class="btn-star-particle" style="left:80%; animation-delay:1s;"></div></div></button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="6.png" class="card-img" alt="App"></div>
+                        <div class="card-info">
+                            <div class="card-title">PCS2</div>
+                            <div class="stars">
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star empty" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                            </div>
+                            <button class="action-btn" onclick="downloadFile('PCSX2-v2.6.3-windows-x64-installer.zip')">Download<div class="btn-stars"><div class="btn-star-particle" style="left:30%; animation-delay:0.2s;"></div><div class="btn-star-particle" style="left:60%; animation-delay:0.7s;"></div><div class="btn-star-particle" style="left:90%; animation-delay:1.2s;"></div></div></button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="7.png" class="card-img" alt="App"></div>
+                        <div class="card-info">
+                            <div class="card-title">ALL IN ONE RENTIMES</div>
+                            <div class="stars">
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star empty" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                            </div>
+                            <button class="action-btn" onclick="downloadFile('app3.zip')">Download<div class="btn-stars"><div class="btn-star-particle" style="left:25%; animation-delay:0.1s;"></div><div class="btn-star-particle" style="left:55%; animation-delay:0.6s;"></div><div class="btn-star-particle" style="left:85%; animation-delay:1.1s;"></div></div></button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="8.png" class="card-img" alt="App"></div>
+                        <div class="card-info">
+                            <div class="card-title">Music Flow</div>
+                            <div class="stars">
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <svg class="star empty" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                            </div>
+                            <button class="action-btn" onclick="downloadFile('app4.zip')">Download<div class="btn-stars"><div class="btn-star-particle" style="left:15%; animation-delay:0.3s;"></div><div class="btn-star-particle" style="left:45%; animation-delay:0.8s;"></div><div class="btn-star-particle" style="left:75%; animation-delay:1.3s;"></div></div></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-sites" class="page-section scrollable">
+            <div class="scroll-container">
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="1.png" class="card-img" alt="Site"></div>
+                        <div class="card-info">
+                            <div class="card-title">Gta mod</div>
+                            <a href="https://ghfhjvub.github.io/Play-mods-gta5/" target="_blank" class="action-btn explore-btn">Explore<div class="btn-stars"><div class="btn-star-particle" style="left:25%; animation-delay:0.1s;"></div><div class="btn-star-particle" style="left:55%; animation-delay:0.6s;"></div><div class="btn-star-particle" style="left:85%; animation-delay:1.1s;"></div></div></a>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="2.png" class="card-img" alt="Site"></div>
+                        <div class="card-info">
+                            <div class="card-title">sky sudan </div>
+                            <a href="https://ghfhjvub.github.io/Sudan-sky/" target="_blank" class="action-btn explore-btn">Explore<div class="btn-stars"><div class="btn-star-particle" style="left:15%; animation-delay:0.3s;"></div><div class="btn-star-particle" style="left:45%; animation-delay:0.8s;"></div><div class="btn-star-particle" style="left:75%; animation-delay:1.3s;"></div></div></a>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="3.png" class="card-img" alt="Site"></div>
+                        <div class="card-info">
+                            <div class="card-title">Background</div>
+                            <a href="https://ghfhjvub.github.io/Wellpepper/" target="_blank" class="action-btn explore-btn">Explore<div class="btn-stars"><div class="btn-star-particle" style="left:35%; animation-delay:0.2s;"></div><div class="btn-star-particle" style="left:65%; animation-delay:0.7s;"></div><div class="btn-star-particle" style="left:95%; animation-delay:1.2s;"></div></div></a>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-img-wrapper"><img src="4.png" class="card-img" alt="Site"></div>
+                        <div class="card-info">
+                            <div class="card-title">hasson stor</div>
+                            <a href="https://ghfhjvub.github.io/Stor/" class="action-btn explore-btn">Explore<div class="btn-stars"><div class="btn-star-particle" style="left:10%; animation-delay:0.4s;"></div><div class="btn-star-particle" style="left:40%; animation-delay:0.9s;"></div><div class="btn-star-particle" style="left:70%; animation-delay:1.4s;"></div></div></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-components" class="page-section scrollable">
+            <div class="scroll-container">
+                <div class="components-tabs">
+                    <button class="comp-tab active" onclick="switchComponentTab('buttons', this)">Buttons</button>
+                    <button class="comp-tab" onclick="switchComponentTab('inputs', this)">Inputs</button>
+                    <button class="comp-tab" onclick="switchComponentTab('cards', this)">Cards</button>
+                    <button class="comp-tab" onclick="switchComponentTab('icons', this)">Icons</button>
+                    <button class="comp-tab" onclick="switchComponentTab('loaders', this)">Loaders</button>
+                </div>
+                <div class="cards-grid" id="componentsGrid"></div>
+                <div class="pagination-controls">
+                    <button class="pagination-btn" id="prevBtn" onclick="changeComponentPage(-1)">
+                        <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                        <span data-i18n="prev">Prev</span>
+                    </button>
+                    <div class="page-info" id="pageInfo">Page 1 / 1</div>
+                    <button class="pagination-btn" id="nextBtn" onclick="changeComponentPage(1)">
+                        <span data-i18n="next">Next</span>
+                        <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-settings" class="page-section scrollable">
+            <div class="scroll-container">
+                <div class="settings-list">
+                    <div class="settings-item">
+                        <div class="settings-icon"><svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg></div>
+                        <div class="settings-text" data-i18n="bookmarks">Bookmarks</div>
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg></div>
+                        <div class="settings-text" data-i18n="support">Technical Support</div>
+                    </div>
+                    <div class="settings-item whatsapp-btn" onclick="window.open('https://wa.me/249118944652','_blank')">
+                        <div class="settings-icon"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></div>
+                        <div class="settings-text">WhatsApp</div>
+                    </div>
+                    <div style="margin-top:10px;">
+                        <div class="social-row">
+                            <div class="social-icon" onclick="openSocial('facebook')"><svg viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></div>
+                            <div class="social-icon" onclick="openSocial('twitter')"><svg viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></div>
+                            <div class="social-icon" onclick="openSocial('instagram')"><svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg></div>
+                            <div class="social-icon" onclick="openSocial('github')"><svg viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></div>
+                        </div>
+                    </div>
+                    <div class="settings-item" onclick="showAbout()">
+                        <div class="settings-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></div>
+                        <div class="settings-text" data-i18n="about">About Application</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <a href="#" class="nav-item active" onclick="switchPage('apps', this)">
+            <svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg>
+            <span data-i18n="apps">Apps</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchPage('sites', this)">
+            <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56c1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>
+            <span data-i18n="sites">Sites</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchPage('components', this)">
+            <svg viewBox="0 0 24 24"><path d="M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"/></svg>
+            <span data-i18n="components">Components</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchPage('settings', this)">
+            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            <span data-i18n="settings">Settings</span>
+        </a>
+    </nav>
+
+    <div class="code-modal" id="codeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle">Component Code</div>
+                <button class="close-modal" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="code-tabs">
+                <button class="code-tab active" onclick="switchCodeTab('html')">HTML</button>
+                <button class="code-tab" onclick="switchCodeTab('css')">CSS</button>
+            </div>
+            <div id="html-section" class="code-section active">
+                <div class="code-preview-area" id="htmlCode"></div>
+                <button class="copy-btn" onclick="copyCode('html')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    Copy HTML
+                </button>
+            </div>
+            <div id="css-section" class="code-section">
+                <div class="code-preview-area" id="cssCode"></div>
+                <button class="copy-btn" onclick="copyCode('css')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    Copy CSS
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="code-modal" id="aboutModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">About Us</div>
+                <button class="close-modal" onclick="closeAbout()">&times;</button>
+            </div>
+            <div style="text-align: center;">
+                <div class="welcome-badge">Welcome to NexusFlow</div>
+                <p class="about-text">
+                    We are dedicated to providing the best digital experience for our users. This application is designed to give you easy access to tools, sites, and resources in a seamless interface.
+                    <br><br>
+                    Thank you for choosing us and for your visit!
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Copied to clipboard!</div>
+
+    <script>
+        const socialLinks = {
+            facebook: "https://www.facebook.com/YOUR_PAGE",
+            twitter: "https://twitter.com/YOUR_HANDLE",
+            instagram: "https://www.instagram.com/YOUR_PROFILE",
+            github: "https://github.com/YOUR_USERNAME"
+        };
+
+        function openSocial(platform) {
+            if(socialLinks[platform]) {
+                window.open(socialLinks[platform], '_blank');
+            }
+        }
+
+        // ===== قاعدة بيانات المكونات الموسعة (10 مكونات في كل صفحة × 3 صفحات = 30 مكون لكل قسم) =====
+        const componentsData = {
+            // ===== قسم الأزرار (Buttons) - 30 مكون =====
+            buttons: [
+                // الصفحة 1
+                { name: "Simple Button", preview: `<button style="padding: 10px 24px; background: #333; color: #fff; border-radius: 20px; border: none; font-weight:600;">Click Me</button>`, html: `<button class="simple-btn">Click Me</button>`, css: `.simple-btn {\n  padding: 10px 24px;\n  background: #333;\n  color: #fff;\n  border: none;\n  border-radius: 20px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.simple-btn:hover {\n  background: #555;\n  transform: translateY(-2px);\n}` },
+                { name: "Gradient Button", preview: `<button style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 10px 24px; border: none; border-radius: 25px; font-weight:600;">Gradient</button>`, html: `<button class="gradient-btn">Gradient</button>`, css: `.gradient-btn {\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 25px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: transform 0.3s;\n}\n\n.gradient-btn:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);\n}` },
+                { name: "Download Button", preview: `<button style="background: #007AFF; color: white; padding: 10px 20px; border:none; border-radius: 8px; font-weight:bold;">⬇ Download</button>`, html: `<button class="download-btn">⬇ Download</button>`, css: `.download-btn {\n  background: #007AFF;\n  color: white;\n  padding: 10px 20px;\n  border: none;\n  border-radius: 8px;\n  font-weight: bold;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.download-btn:hover {\n  background: #0056b3;\n  transform: scale(1.05);\n}` },
+                { name: "Outline Button", preview: `<button style="background: transparent; color: #007AFF; padding: 10px 24px; border: 2px solid #007AFF; border-radius: 25px; font-weight:600;">Outline</button>`, html: `<button class="outline-btn">Outline</button>`, css: `.outline-btn {\n  background: transparent;\n  color: #007AFF;\n  padding: 10px 24px;\n  border: 2px solid #007AFF;\n  border-radius: 25px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.outline-btn:hover {\n  background: #007AFF;\n  color: white;\n}` },
+                { name: "Neon Button", preview: `<button style="background: transparent; color: #00ff88; padding: 10px 24px; border: 2px solid #00ff88; border-radius: 8px; box-shadow: 0 0 10px #00ff88;">Neon</button>`, html: `<button class="neon-btn">Neon</button>`, css: `.neon-btn {\n  background: transparent;\n  color: #00ff88;\n  padding: 10px 24px;\n  border: 2px solid #00ff88;\n  border-radius: 8px;\n  box-shadow: 0 0 10px #00ff88;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.neon-btn:hover {\n  background: #00ff88;\n  color: #000;\n  box-shadow: 0 0 20px #00ff88;\n}` },
+                { name: "3D Button", preview: `<button style="background: #ff6b6b; color: white; padding: 10px 24px; border: none; border-radius: 8px; box-shadow: 0 4px 0 #c0392b;">3D Push</button>`, html: `<button class="btn-3d">3D Push</button>`, css: `.btn-3d {\n  background: #ff6b6b;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  box-shadow: 0 4px 0 #c0392b;\n  cursor: pointer;\n  transition: all 0.1s;\n}\n\n.btn-3d:active {\n  transform: translateY(4px);\n  box-shadow: 0 0 0 #c0392b;\n}` },
+                { name: "Send Button", preview: `<button style="background: #34c759; color: white; padding: 10px 24px; border: none; border-radius: 20px; font-weight:600;">✉ Send</button>`, html: `<button class="send-btn">✉ Send</button>`, css: `.send-btn {\n  background: #34c759;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 20px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.send-btn:hover {\n  background: #28a745;\n  transform: scale(1.05);\n}` },
+                { name: "Logout Button", preview: `<button style="background: transparent; color: #ff3b30; padding: 10px 24px; border: 2px solid #ff3b30; border-radius: 8px; font-weight:600;">⎋ Logout</button>`, html: `<button class="logout-btn">⎋ Logout</button>`, css: `.logout-btn {\n  background: transparent;\n  color: #ff3b30;\n  padding: 10px 24px;\n  border: 2px solid #ff3b30;\n  border-radius: 8px;\n  font-weight: 600;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.logout-btn:hover {\n  background: #ff3b30;\n  color: white;\n}` },
+                { name: "Pill Button", preview: `<button style="background: #ff9500; color: white; padding: 12px 30px; border: none; border-radius: 50px; font-weight:700;">Pill</button>`, html: `<button class="pill-btn">Pill</button>`, css: `.pill-btn {\n  background: #ff9500;\n  color: white;\n  padding: 12px 30px;\n  border: none;\n  border-radius: 50px;\n  font-weight: 700;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.pill-btn:hover {\n  background: #e68600;\n  transform: scale(1.05);\n}` },
+                { name: "Shadow Button", preview: `<button style="background: #fff; color: #333; padding: 10px 24px; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">Shadow</button>`, html: `<button class="shadow-btn">Shadow</button>`, css: `.shadow-btn {\n  background: #fff;\n  color: #333;\n  padding: 10px 24px;\n  border: 1px solid #ddd;\n  border-radius: 8px;\n  box-shadow: 0 4px 12px rgba(0,0,0,0.1);\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.shadow-btn:hover {\n  box-shadow: 0 8px 20px rgba(0,0,0,0.15);\n  transform: translateY(-2px);\n}` },
+                // الصفحة 2
+                { name: "Glow Button", preview: `<button style="background: #ff006e; color: white; padding: 10px 24px; border: none; border-radius: 8px; box-shadow: 0 0 20px #ff006e;">Glow</button>`, html: `<button class="glow-btn">Glow</button>`, css: `.glow-btn {\n  background: #ff006e;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  box-shadow: 0 0 20px #ff006e;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.glow-btn:hover {\n  box-shadow: 0 0 40px #ff006e;\n  transform: scale(1.05);\n}` },
+                { name: "Glass Button", preview: `<button style="background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); color: #333; padding: 10px 24px; border: 1px solid rgba(255,255,255,0.3); border-radius: 12px;">Glass</button>`, html: `<button class="glass-btn">Glass</button>`, css: `.glass-btn {\n  background: rgba(255,255,255,0.2);\n  backdrop-filter: blur(10px);\n  color: #333;\n  padding: 10px 24px;\n  border: 1px solid rgba(255,255,255,0.3);\n  border-radius: 12px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.glass-btn:hover {\n  background: rgba(255,255,255,0.3);\n}` },
+                { name: "Rounded Button", preview: `<button style="background: #5856d6; color: white; padding: 10px 24px; border: none; border-radius: 50px;">Rounded</button>`, html: `<button class="rounded-btn">Rounded</button>`, css: `.rounded-btn {\n  background: #5856d6;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 50px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.rounded-btn:hover {\n  background: #4847c7;\n  transform: translateY(-2px);\n}` },
+                { name: "Square Button", preview: `<button style="background: #000; color: white; padding: 10px 24px; border: none; border-radius: 0;">Square</button>`, html: `<button class="square-btn">Square</button>`, css: `.square-btn {\n  background: #000;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 0;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.square-btn:hover {\n  background: #333;\n}` },
+                { name: "Icon Button", preview: `<button style="background: #ff2d55; color: white; padding: 10px; border: none; border-radius: 50%; width: 44px; height: 44px;">❤</button>`, html: `<button class="icon-btn">❤</button>`, css: `.icon-btn {\n  background: #ff2d55;\n  color: white;\n  padding: 10px;\n  border: none;\n  border-radius: 50%;\n  width: 44px;\n  height: 44px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.icon-btn:hover {\n  transform: scale(1.1);\n  background: #e62950;\n}` },
+                { name: "Animated Button", preview: `<button style="background: linear-gradient(45deg, #ff6b6b, #feca57, #48dbfb); background-size: 200% 200%; color: white; padding: 10px 24px; border: none; border-radius: 8px; animation: gradient 3s ease infinite;">Animated</button>`, html: `<button class="animated-btn">Animated</button>`, css: `.animated-btn {\n  background: linear-gradient(45deg, #ff6b6b, #feca57, #48dbfb);\n  background-size: 200% 200%;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  animation: gradient 3s ease infinite;\n}\n\n@keyframes gradient {\n  0% { background-position: 0% 50%; }\n  50% { background-position: 100% 50%; }\n  100% { background-position: 0% 50%; }\n}` },
+                { name: "Border Button", preview: `<button style="background: transparent; color: #333; padding: 10px 24px; border: 2px dashed #333; border-radius: 8px;">Dashed</button>`, html: `<button class="dashed-btn">Dashed</button>`, css: `.dashed-btn {\n  background: transparent;\n  color: #333;\n  padding: 10px 24px;\n  border: 2px dashed #333;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.dashed-btn:hover {\n  border-style: solid;\n  background: #333;\n  color: white;\n}` },
+                { name: "Gradient Outline", preview: `<button style="background: transparent; color: #ff006e; padding: 10px 24px; border: 2px solid transparent; border-image: linear-gradient(45deg, #ff006e, #8338ec) 1; border-radius: 0;">Gradient</button>`, html: `<button class="gradient-outline-btn">Gradient</button>`, css: `.gradient-outline-btn {\n  background: transparent;\n  color: #ff006e;\n  padding: 10px 24px;\n  border: 2px solid #ff006e;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.gradient-outline-btn:hover {\n  background: linear-gradient(45deg, #ff006e, #8338ec);\n  color: white;\n  border: none;\n}` },
+                { name: "Pulse Button", preview: `<button style="background: #30d158; color: white; padding: 10px 24px; border: none; border-radius: 8px; animation: pulse 2s infinite;">Pulse</button>`, html: `<button class="pulse-btn">Pulse</button>`, css: `.pulse-btn {\n  background: #30d158;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  animation: pulse 2s infinite;\n}\n\n@keyframes pulse {\n  0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.7); }\n  70% { box-shadow: 0 0 0 15px rgba(48, 209, 88, 0); }\n  100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0); }\n}` },
+                { name: "Skew Button", preview: `<button style="background: #5e5ce6; color: white; padding: 10px 24px; border: none; transform: skew(-10deg);">Skew</button>`, html: `<button class="skew-btn">Skew</button>`, css: `.skew-btn {\n  background: #5e5ce6;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  transform: skew(-10deg);\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.skew-btn:hover {\n  transform: skew(0deg);\n  background: #4e4cd6;\n}` },
+                // الصفحة 3
+                { name: "Flip Button", preview: `<button style="background: #ff9f0a; color: white; padding: 10px 24px; border: none; border-radius: 8px; perspective: 1000px;">Flip</button>`, html: `<button class="flip-btn">Flip</button>`, css: `.flip-btn {\n  background: #ff9f0a;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: transform 0.6s;\n  transform-style: preserve-3d;\n}\n\n.flip-btn:hover {\n  transform: rotateY(180deg);\n}` },
+                { name: "Shake Button", preview: `<button style="background: #bf5af2; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Shake</button>`, html: `<button class="shake-btn">Shake</button>`, css: `.shake-btn {\n  background: #bf5af2;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.shake-btn:hover {\n  animation: shake 0.5s;\n}\n\n@keyframes shake {\n  0%, 100% { transform: translateX(0); }\n  25% { transform: translateX(-5px); }\n  75% { transform: translateX(5px); }\n}` },
+                { name: "Bounce Button", preview: `<button style="background: #64d2ff; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Bounce</button>`, html: `<button class="bounce-btn">Bounce</button>`, css: `.bounce-btn {\n  background: #64d2ff;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.bounce-btn:hover {\n  animation: bounce 0.5s;\n}\n\n@keyframes bounce {\n  0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(-10px); }\n}` },
+                { name: "Rotate Button", preview: `<button style="background: #30b0c7; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Rotate</button>`, html: `<button class="rotate-btn">Rotate</button>`, css: `.rotate-btn {\n  background: #30b0c7;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.5s;\n}\n\n.rotate-btn:hover {\n  transform: rotate(360deg);\n}` },
+                { name: "Scale Button", preview: `<button style="background: #00c7be; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Scale</button>`, html: `<button class="scale-btn">Scale</button>`, css: `.scale-btn {\n  background: #00c7be;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.scale-btn:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Slide Button", preview: `<button style="background: #ac8e68; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Slide</button>`, html: `<button class="slide-btn">Slide</button>`, css: `.slide-btn {\n  background: #ac8e68;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.slide-btn:hover {\n  transform: translateX(10px);\n}` },
+                { name: "Fade Button", preview: `<button style="background: #ff6482; color: white; padding: 10px 24px; border: none; border-radius: 8px;">Fade</button>`, html: `<button class="fade-btn">Fade</button>`, css: `.fade-btn {\n  background: #ff6482;\n  color: white;\n  padding: 10px 24px;\n  border: none;\n  border-radius: 8px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.fade-btn:hover {\n  opacity: 0.7;\n}` },
+                { name: "Neon Pink Button", preview: `<button style="background: transparent; color: #ff006e; padding: 10px 24px; border: 2px solid #ff006e; border-radius: 8px; box-shadow: 0 0 15px #ff006e;">Pink Neon</button>`, html: `<button class="pink-neon-btn">Pink Neon</button>`, css: `.pink-neon-btn {\n  background: transparent;\n  color: #ff006e;\n  padding: 10px 24px;\n  border: 2px solid #ff006e;\n  border-radius: 8px;\n  box-shadow: 0 0 15px #ff006e;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.pink-neon-btn:hover {\n  background: #ff006e;\n  color: white;\n  box-shadow: 0 0 30px #ff006e;\n}` },
+                { name: "Cyber Button", preview: `<button style="background: #000; color: #00ff41; padding: 10px 24px; border: 2px solid #00ff41; border-radius: 0; font-family: monospace;">CYBER</button>`, html: `<button class="cyber-btn">CYBER</button>`, css: `.cyber-btn {\n  background: #000;\n  color: #00ff41;\n  padding: 10px 24px;\n  border: 2px solid #00ff41;\n  border-radius: 0;\n  font-family: monospace;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.cyber-btn:hover {\n  background: #00ff41;\n  color: #000;\n}` },
+                { name: "Retro Button", preview: `<button style="background: #ffd60a; color: #000; padding: 10px 24px; border: 3px solid #000; border-radius: 0; font-weight: 900;">RETRO</button>`, html: `<button class="retro-btn">RETRO</button>`, css: `.retro-btn {\n  background: #ffd60a;\n  color: #000;\n  padding: 10px 24px;\n  border: 3px solid #000;\n  border-radius: 0;\n  font-weight: 900;\n  cursor: pointer;\n  transition: all 0.2s;\n}\n\n.retro-btn:hover {\n  transform: translate(3px, 3px);\n  box-shadow: -3px -3px 0 #000;\n}` }
+            ],
+
+            // ===== قسم المدخلات (Inputs) - 30 مكون =====
+            inputs: [
+                // الصفحة 1
+                { name: "Text Input", preview: `<input type="text" placeholder="Type here..." style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="text" class="text-input" placeholder="Type here...">`, css: `.text-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.text-input:focus {\n  border-color: #007AFF;\n}` },
+                { name: "Search Bar", preview: `<div style="display: flex; align-items: center; background: #f0f0f0; padding: 8px 14px; border-radius: 25px; width: 85%;"><span>🔍</span><input type="text" placeholder="Search..." style="border: none; background: transparent; margin-left: 8px; outline: none; flex: 1;"></div>`, html: `<div class="search-bar">\n  <span class="search-icon">🔍</span>\n  <input type="text" placeholder="Search...">\n</div>`, css: `.search-bar {\n  display: flex;\n  align-items: center;\n  background: #f0f0f0;\n  padding: 8px 14px;\n  border-radius: 25px;\n  width: 85%;\n}\n\n.search-icon {\n  font-size: 16px;\n}\n\n.search-bar input {\n  border: none;\n  background: transparent;\n  margin-left: 8px;\n  outline: none;\n  flex: 1;\n}` },
+                { name: "Password Input", preview: `<input type="password" placeholder="••••••••" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none; letter-spacing: 3px;">`, html: `<input type="password" class="password-input" placeholder="••••••••">`, css: `.password-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  letter-spacing: 3px;\n  transition: border-color 0.3s;\n}\n\n.password-input:focus {\n  border-color: #ff3b30;\n}` },
+                { name: "Toggle Switch", preview: `<label style="position: relative; display: inline-block; width: 50px; height: 26px;"><input type="checkbox" checked style="opacity: 0; width: 0; height: 0;"><span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #007AFF; border-radius: 26px; transition: 0.3s;"><span style="position: absolute; content: ''; height: 20px; width: 20px; left: 27px; bottom: 3px; background-color: white; border-radius: 50%; transition: 0.3s;"></span></span></label>`, html: `<label class="toggle">\n  <input type="checkbox" checked>\n  <span class="slider"></span>\n</label>`, css: `.toggle {\n  position: relative;\n  display: inline-block;\n  width: 50px;\n  height: 26px;\n}\n\n.toggle input {\n  opacity: 0;\n  width: 0;\n  height: 0;\n}\n\n.slider {\n  position: absolute;\n  cursor: pointer;\n  top: 0; left: 0; right: 0; bottom: 0;\n  background-color: #ccc;\n  border-radius: 26px;\n  transition: 0.3s;\n}\n\n.slider:before {\n  position: absolute;\n  content: "";\n  height: 20px;\n  width: 20px;\n  left: 3px;\n  bottom: 3px;\n  background-color: white;\n  border-radius: 50%;\n  transition: 0.3s;\n}\n\ninput:checked + .slider {\n  background-color: #007AFF;\n}\n\ninput:checked + .slider:before {\n  transform: translateX(24px);\n}` },
+                { name: "Checkbox", preview: `<label style="display: flex; align-items: center; gap: 8px; cursor: pointer;"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #007AFF;"><span>Check me</span></label>`, html: `<label class="custom-checkbox">\n  <input type="checkbox" checked>\n  <span>Check me</span>\n</label>`, css: `.custom-checkbox {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  cursor: pointer;\n}\n\n.custom-checkbox input {\n  width: 18px;\n  height: 18px;\n  accent-color: #007AFF;\n  cursor: pointer;\n}` },
+                { name: "Radio Button", preview: `<label style="display: flex; align-items: center; gap: 8px; cursor: pointer;"><input type="radio" name="demo" checked style="width: 18px; height: 18px; accent-color: #007AFF;"><span>Option 1</span></label>`, html: `<label class="custom-radio">\n  <input type="radio" name="option" checked>\n  <span>Option 1</span>\n</label>`, css: `.custom-radio {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  cursor: pointer;\n}\n\n.custom-radio input {\n  width: 18px;\n  height: 18px;\n  accent-color: #007AFF;\n  cursor: pointer;\n}` },
+                { name: "Textarea", preview: `<textarea placeholder="Write something..." style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none; resize: none; height: 60px; font-family: inherit;"></textarea>`, html: `<textarea class="custom-textarea" placeholder="Write something..."></textarea>`, css: `.custom-textarea {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  resize: none;\n  height: 60px;\n  font-family: inherit;\n  transition: border-color 0.3s;\n}\n\n.custom-textarea:focus {\n  border-color: #007AFF;\n}` },
+                { name: "Range Slider", preview: `<input type="range" min="0" max="100" value="50" style="width: 85%; accent-color: #007AFF;">`, html: `<input type="range" class="range-slider" min="0" max="100" value="50">`, css: `.range-slider {\n  width: 85%;\n  accent-color: #007AFF;\n  cursor: pointer;\n}\n\n.range-slider::-webkit-slider-thumb {\n  cursor: pointer;\n}` },
+                { name: "Email Input", preview: `<input type="email" placeholder="email@example.com" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="email" class="email-input" placeholder="email@example.com">`, css: `.email-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.email-input:focus {\n  border-color: #34c759;\n}` },
+                { name: "Phone Input", preview: `<input type="tel" placeholder="+1 234 567 890" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="tel" class="phone-input" placeholder="+1 234 567 890">`, css: `.phone-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.phone-input:focus {\n  border-color: #5856d6;\n}` },
+                // الصفحة 2
+                { name: "Number Input", preview: `<input type="number" placeholder="0" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="number" class="number-input" placeholder="0">`, css: `.number-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.number-input:focus {\n  border-color: #ff9500;\n}` },
+                { name: "URL Input", preview: `<input type="url" placeholder="https://..." style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="url" class="url-input" placeholder="https://...">`, css: `.url-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.url-input:focus {\n  border-color: #007AFF;\n}` },
+                { name: "Date Input", preview: `<input type="date" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="date" class="date-input">`, css: `.date-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.date-input:focus {\n  border-color: #ff2d55;\n}` },
+                { name: "Time Input", preview: `<input type="time" style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="time" class="time-input">`, css: `.time-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.time-input:focus {\n  border-color: #5ac8fa;\n}` },
+                { name: "Color Input", preview: `<input type="color" value="#007AFF" style="width: 50px; height: 40px; border: none; cursor: pointer;">`, html: `<input type="color" class="color-input" value="#007AFF">`, css: `.color-input {\n  width: 50px;\n  height: 40px;\n  border: none;\n  cursor: pointer;\n  border-radius: 8px;\n}\n\n.color-input:hover {\n  transform: scale(1.1);\n}` },
+                { name: "File Input", preview: `<input type="file" style="padding: 8px; border: 2px dashed #ddd; border-radius: 10px; width: 85%;">`, html: `<input type="file" class="file-input">`, css: `.file-input {\n  padding: 8px;\n  border: 2px dashed #ddd;\n  border-radius: 10px;\n  width: 85%;\n  cursor: pointer;\n  transition: border-color 0.3s;\n}\n\n.file-input:hover {\n  border-color: #007AFF;\n}` },
+                { name: "Select Dropdown", preview: `<select style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none;"><option>Option 1</option><option>Option 2</option></select>`, html: `<select class="select-input">\n  <option>Option 1</option>\n  <option>Option 2</option>\n</select>`, css: `.select-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  cursor: pointer;\n  transition: border-color 0.3s;\n}\n\n.select-input:focus {\n  border-color: #007AFF;\n}` },
+                { name: "Neon Input", preview: `<input type="text" placeholder="Neon..." style="padding: 10px 14px; border: 2px solid #00ff88; border-radius: 8px; width: 85%; outline: none; color: #00ff88; background: #000; box-shadow: 0 0 10px #00ff88;">`, html: `<input type="text" class="neon-input" placeholder="Neon...">`, css: `.neon-input {\n  padding: 10px 14px;\n  border: 2px solid #00ff88;\n  border-radius: 8px;\n  width: 85%;\n  outline: none;\n  color: #00ff88;\n  background: #000;\n  box-shadow: 0 0 10px #00ff88;\n  transition: all 0.3s;\n}\n\n.neon-input:focus {\n  box-shadow: 0 0 20px #00ff88;\n}` },
+                { name: "Glass Input", preview: `<input type="text" placeholder="Glass..." style="padding: 10px 14px; border: 1px solid rgba(255,255,255,0.3); border-radius: 10px; width: 85%; outline: none; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px);">`, html: `<input type="text" class="glass-input" placeholder="Glass...">`, css: `.glass-input {\n  padding: 10px 14px;\n  border: 1px solid rgba(255,255,255,0.3);\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  background: rgba(255,255,255,0.2);\n  backdrop-filter: blur(10px);\n  transition: all 0.3s;\n}\n\n.glass-input:focus {\n  background: rgba(255,255,255,0.3);\n}` },
+                { name: "Underline Input", preview: `<input type="text" placeholder="Underline..." style="padding: 10px 0; border: none; border-bottom: 2px solid #333; width: 85%; outline: none; background: transparent;">`, html: `<input type="text" class="underline-input" placeholder="Underline...">`, css: `.underline-input {\n  padding: 10px 0;\n  border: none;\n  border-bottom: 2px solid #333;\n  width: 85%;\n  outline: none;\n  background: transparent;\n  transition: border-color 0.3s;\n}\n\n.underline-input:focus {\n  border-bottom-color: #007AFF;\n}` },
+                // الصفحة 3
+                { name: "Floating Label", preview: `<div style="position: relative; width: 85%;"><input type="text" placeholder=" " style="padding: 14px 10px 10px; border: 2px solid #ddd; border-radius: 8px; width: 100%; outline: none;"><label style="position: absolute; left: 10px; top: 5px; font-size: 10px; color: #007AFF;">Label</label></div>`, html: `<div class="floating-label">\n  <input type="text" placeholder=" ">\n  <label>Label</label>\n</div>`, css: `.floating-label {\n  position: relative;\n  width: 85%;\n}\n\n.floating-label input {\n  padding: 14px 10px 10px;\n  border: 2px solid #ddd;\n  border-radius: 8px;\n  width: 100%;\n  outline: none;\n}\n\n.floating-label label {\n  position: absolute;\n  left: 10px;\n  top: 5px;\n  font-size: 10px;\n  color: #007AFF;\n}` },
+                { name: "Search with Icon", preview: `<div style="position: relative; width: 85%;"><input type="text" placeholder="Search..." style="padding: 10px 14px 10px 36px; border: 2px solid #ddd; border-radius: 25px; width: 100%; outline: none;"><span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%);">🔍</span></div>`, html: `<div class="search-icon-input">\n  <input type="text" placeholder="Search...">\n  <span class="icon">🔍</span>\n</div>`, css: `.search-icon-input {\n  position: relative;\n  width: 85%;\n}\n\n.search-icon-input input {\n  padding: 10px 14px 10px 36px;\n  border: 2px solid #ddd;\n  border-radius: 25px;\n  width: 100%;\n  outline: none;\n}\n\n.search-icon-input .icon {\n  position: absolute;\n  left: 12px;\n  top: 50%;\n  transform: translateY(-50%);\n}` },
+                { name: "Gradient Input", preview: `<input type="text" placeholder="Gradient..." style="padding: 10px 14px; border: 2px solid transparent; background: linear-gradient(white, white) padding-box, linear-gradient(45deg, #ff006e, #8338ec) border-box; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="text" class="gradient-input" placeholder="Gradient...">`, css: `.gradient-input {\n  padding: 10px 14px;\n  border: 2px solid transparent;\n  background: linear-gradient(white, white) padding-box, linear-gradient(45deg, #ff006e, #8338ec) border-box;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: all 0.3s;\n}\n\n.gradient-input:focus {\n  box-shadow: 0 0 10px rgba(255, 0, 110, 0.3);\n}` },
+                { name: "Rounded Input", preview: `<input type="text" placeholder="Rounded..." style="padding: 12px 20px; border: 2px solid #ddd; border-radius: 50px; width: 85%; outline: none;">`, html: `<input type="text" class="rounded-input" placeholder="Rounded...">`, css: `.rounded-input {\n  padding: 12px 20px;\n  border: 2px solid #ddd;\n  border-radius: 50px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.rounded-input:focus {\n  border-color: #007AFF;\n}` },
+                { name: "Square Input", preview: `<input type="text" placeholder="Square..." style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 0; width: 85%; outline: none;">`, html: `<input type="text" class="square-input" placeholder="Square...">`, css: `.square-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 0;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.square-input:focus {\n  border-color: #000;\n}` },
+                { name: "Dashed Input", preview: `<input type="text" placeholder="Dashed..." style="padding: 10px 14px; border: 2px dashed #ddd; border-radius: 10px; width: 85%; outline: none;">`, html: `<input type="text" class="dashed-input" placeholder="Dashed...">`, css: `.dashed-input {\n  padding: 10px 14px;\n  border: 2px dashed #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: border-color 0.3s;\n}\n\n.dashed-input:focus {\n  border-color: #007AFF;\n  border-style: solid;\n}` },
+                { name: "Shadow Input", preview: `<input type="text" placeholder="Shadow..." style="padding: 10px 14px; border: 1px solid #eee; border-radius: 10px; width: 85%; outline: none; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">`, html: `<input type="text" class="shadow-input" placeholder="Shadow...">`, css: `.shadow-input {\n  padding: 10px 14px;\n  border: 1px solid #eee;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  box-shadow: 0 4px 12px rgba(0,0,0,0.1);\n  transition: all 0.3s;\n}\n\n.shadow-input:focus {\n  box-shadow: 0 8px 20px rgba(0,0,0,0.15);\n}` },
+                { name: "Filled Input", preview: `<input type="text" placeholder="Filled..." style="padding: 10px 14px; border: none; border-radius: 10px; width: 85%; outline: none; background: #f0f0f0;">`, html: `<input type="text" class="filled-input" placeholder="Filled...">`, css: `.filled-input {\n  padding: 10px 14px;\n  border: none;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  background: #f0f0f0;\n  transition: background 0.3s;\n}\n\n.filled-input:focus {\n  background: #e0e0e0;\n}` },
+                { name: "Outlined Input", preview: `<input type="text" placeholder="Outlined..." style="padding: 10px 14px; border: 2px solid #007AFF; border-radius: 10px; width: 85%; outline: none; background: transparent;">`, html: `<input type="text" class="outlined-input" placeholder="Outlined...">`, css: `.outlined-input {\n  padding: 10px 14px;\n  border: 2px solid #007AFF;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  background: transparent;\n  transition: all 0.3s;\n}\n\n.outlined-input:focus {\n  background: rgba(0, 122, 255, 0.05);\n}` },
+                { name: "Animated Input", preview: `<input type="text" placeholder="Animated..." style="padding: 10px 14px; border: 2px solid #ddd; border-radius: 10px; width: 85%; outline: none; transition: all 0.3s;">`, html: `<input type="text" class="animated-input" placeholder="Animated...">`, css: `.animated-input {\n  padding: 10px 14px;\n  border: 2px solid #ddd;\n  border-radius: 10px;\n  width: 85%;\n  outline: none;\n  transition: all 0.3s;\n}\n\n.animated-input:focus {\n  border-color: #007AFF;\n  transform: scale(1.02);\n  box-shadow: 0 0 10px rgba(0, 122, 255, 0.2);\n}` }
+            ],
+
+            // ===== قسم البطاقات (Cards) - 30 مكون =====
+            cards: [
+                // الصفحة 1
+                { name: "Simple Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><h4 style="margin: 0 0 5px; font-size: 14px;">Card Title</h4><p style="margin: 0; font-size: 11px; color: #666;">Card description here</p></div>`, html: `<div class="simple-card">\n  <h4>Card Title</h4>\n  <p>Card description here</p>\n</div>`, css: `.simple-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  transition: transform 0.3s;\n}\n\n.simple-card:hover {\n  transform: translateY(-3px);\n}\n\n.simple-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.simple-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Gradient Card", preview: `<div style="width: 85%; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 12px; padding: 15px; color: white;"><h4 style="margin: 0 0 5px; font-size: 14px;">Premium</h4><p style="margin: 0; font-size: 11px; opacity: 0.9;">Upgrade your plan</p></div>`, html: `<div class="gradient-card">\n  <h4>Premium</h4>\n  <p>Upgrade your plan</p>\n</div>`, css: `.gradient-card {\n  width: 85%;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 12px;\n  padding: 15px;\n  color: white;\n  transition: transform 0.3s;\n}\n\n.gradient-card:hover {\n  transform: translateY(-3px);\n}\n\n.gradient-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.gradient-card p {\n  margin: 0;\n  font-size: 11px;\n  opacity: 0.9;\n}` },
+                { name: "Glass Card", preview: `<div style="width: 85%; background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); border-radius: 12px; padding: 15px; color: #333;"><h4 style="margin: 0 0 5px; font-size: 14px;">Glass</h4><p style="margin: 0; font-size: 11px;">Modern design</p></div>`, html: `<div class="glass-card">\n  <h4>Glass</h4>\n  <p>Modern design</p>\n</div>`, css: `.glass-card {\n  width: 85%;\n  background: rgba(255,255,255,0.2);\n  backdrop-filter: blur(10px);\n  border: 1px solid rgba(255,255,255,0.3);\n  border-radius: 12px;\n  padding: 15px;\n  transition: transform 0.3s;\n}\n\n.glass-card:hover {\n  transform: translateY(-3px);\n}\n\n.glass-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.glass-card p {\n  margin: 0;\n  font-size: 11px;\n}` },
+                { name: "Profile Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="width: 40px; height: 40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; margin: 0 auto 8px;"></div><h4 style="margin: 0 0 3px; font-size: 13px;">John Doe</h4><p style="margin: 0; font-size: 10px; color: #888;">@johndoe</p></div>`, html: `<div class="profile-card">\n  <div class="avatar"></div>\n  <h4>John Doe</h4>\n  <p>@johndoe</p>\n</div>`, css: `.profile-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  text-align: center;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.profile-card .avatar {\n  width: 40px;\n  height: 40px;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 50%;\n  margin: 0 auto 8px;\n}\n\n.profile-card h4 {\n  margin: 0 0 3px;\n  font-size: 13px;\n}\n\n.profile-card p {\n  margin: 0;\n  font-size: 10px;\n  color: #888;\n}` },
+                { name: "Price Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; text-align: center; border: 2px solid #007AFF;"><h4 style="margin: 0 0 5px; font-size: 13px; color: #007AFF;">PRO</h4><p style="margin: 0; font-size: 20px; font-weight: bold;">$9.99</p><small style="color: #888;">/month</small></div>`, html: `<div class="price-card">\n  <h4>PRO</h4>\n  <p>$9.99</p>\n  <small>/month</small>\n</div>`, css: `.price-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  text-align: center;\n  border: 2px solid #007AFF;\n}\n\n.price-card h4 {\n  margin: 0 0 5px;\n  font-size: 13px;\n  color: #007AFF;\n}\n\n.price-card p {\n  margin: 0;\n  font-size: 20px;\n  font-weight: bold;\n}\n\n.price-card small {\n  color: #888;\n}` },
+                { name: "Neon Card", preview: `<div style="width: 85%; background: transparent; border: 2px solid #00ff88; border-radius: 12px; padding: 15px; color: #00ff88; box-shadow: 0 0 10px #00ff88; text-align: center;"><h4 style="margin: 0 0 5px; font-size: 14px;">Neon</h4><p style="margin: 0; font-size: 11px;">Glowing effect</p></div>`, html: `<div class="neon-card">\n  <h4>Neon</h4>\n  <p>Glowing effect</p>\n</div>`, css: `.neon-card {\n  width: 85%;\n  background: transparent;\n  border: 2px solid #00ff88;\n  border-radius: 12px;\n  padding: 15px;\n  color: #00ff88;\n  box-shadow: 0 0 10px #00ff88;\n  text-align: center;\n  transition: all 0.3s;\n}\n\n.neon-card:hover {\n  box-shadow: 0 0 20px #00ff88;\n}\n\n.neon-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.neon-card p {\n  margin: 0;\n  font-size: 11px;\n}` },
+                { name: "Alert Card", preview: `<div style="width: 85%; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 8px; padding: 12px; color: #856404;"><strong>⚠ Warning</strong><p style="margin: 5px 0 0; font-size: 11px;">This is an alert message</p></div>`, html: `<div class="alert-card">\n  <strong>⚠ Warning</strong>\n  <p>This is an alert message</p>\n</div>`, css: `.alert-card {\n  width: 85%;\n  background: #fff3cd;\n  border-left: 4px solid #ffc107;\n  border-radius: 8px;\n  padding: 12px;\n  color: #856404;\n}\n\n.alert-card p {\n  margin: 5px 0 0;\n  font-size: 11px;\n}` },
+                { name: "Feature Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="font-size: 28px; margin-bottom: 8px;">⚡</div><h4 style="margin: 0 0 5px; font-size: 13px;">Fast</h4><p style="margin: 0; font-size: 10px; color: #666;">Lightning speed</p></div>`, html: `<div class="feature-card">\n  <div class="icon">⚡</div>\n  <h4>Fast</h4>\n  <p>Lightning speed</p>\n</div>`, css: `.feature-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  text-align: center;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.feature-card .icon {\n  font-size: 28px;\n  margin-bottom: 8px;\n}\n\n.feature-card h4 {\n  margin: 0 0 5px;\n  font-size: 13px;\n}\n\n.feature-card p {\n  margin: 0;\n  font-size: 10px;\n  color: #666;\n}` },
+                { name: "Dark Card", preview: `<div style="width: 85%; background: #1e1e1e; border-radius: 12px; padding: 15px; color: white;"><h4 style="margin: 0 0 5px; font-size: 14px;">Dark Mode</h4><p style="margin: 0; font-size: 11px; opacity: 0.8;">Elegant dark design</p></div>`, html: `<div class="dark-card">\n  <h4>Dark Mode</h4>\n  <p>Elegant dark design</p>\n</div>`, css: `.dark-card {\n  width: 85%;\n  background: #1e1e1e;\n  border-radius: 12px;\n  padding: 15px;\n  color: white;\n  transition: transform 0.3s;\n}\n\n.dark-card:hover {\n  transform: translateY(-3px);\n}\n\n.dark-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.dark-card p {\n  margin: 0;\n  font-size: 11px;\n  opacity: 0.8;\n}` },
+                { name: "Border Card", preview: `<div style="width: 85%; background: #fff; border: 2px solid #007AFF; border-radius: 12px; padding: 15px;"><h4 style="margin: 0 0 5px; font-size: 14px; color: #007AFF;">Border</h4><p style="margin: 0; font-size: 11px; color: #666;">Clean border style</p></div>`, html: `<div class="border-card">\n  <h4>Border</h4>\n  <p>Clean border style</p>\n</div>`, css: `.border-card {\n  width: 85%;\n  background: #fff;\n  border: 2px solid #007AFF;\n  border-radius: 12px;\n  padding: 15px;\n  transition: all 0.3s;\n}\n\n.border-card:hover {\n  background: #007AFF;\n  color: white;\n}\n\n.border-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n  color: #007AFF;\n}\n\n.border-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                // الصفحة 2
+                { name: "Shadow Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);"><h4 style="margin: 0 0 5px; font-size: 14px;">Shadow</h4><p style="margin: 0; font-size: 11px; color: #666;">Deep shadow effect</p></div>`, html: `<div class="shadow-card">\n  <h4>Shadow</h4>\n  <p>Deep shadow effect</p>\n</div>`, css: `.shadow-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 10px 30px rgba(0,0,0,0.15);\n  transition: all 0.3s;\n}\n\n.shadow-card:hover {\n  box-shadow: 0 15px 40px rgba(0,0,0,0.2);\n  transform: translateY(-5px);\n}\n\n.shadow-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.shadow-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Rounded Card", preview: `<div style="width: 85%; background: #fff; border-radius: 25px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><h4 style="margin: 0 0 5px; font-size: 14px;">Rounded</h4><p style="margin: 0; font-size: 11px; color: #666;">Extra rounded corners</p></div>`, html: `<div class="rounded-card">\n  <h4>Rounded</h4>\n  <p>Extra rounded corners</p>\n</div>`, css: `.rounded-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 25px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  transition: transform 0.3s;\n}\n\n.rounded-card:hover {\n  transform: translateY(-3px);\n}\n\n.rounded-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.rounded-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Square Card", preview: `<div style="width: 85%; background: #fff; border-radius: 0; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><h4 style="margin: 0 0 5px; font-size: 14px;">Square</h4><p style="margin: 0; font-size: 11px; color: #666;">Sharp corners</p></div>`, html: `<div class="square-card">\n  <h4>Square</h4>\n  <p>Sharp corners</p>\n</div>`, css: `.square-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 0;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  transition: transform 0.3s;\n}\n\n.square-card:hover {\n  transform: translateY(-3px);\n}\n\n.square-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.square-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Dashed Card", preview: `<div style="width: 85%; background: #fff; border: 2px dashed #ddd; border-radius: 12px; padding: 15px;"><h4 style="margin: 0 0 5px; font-size: 14px;">Dashed</h4><p style="margin: 0; font-size: 11px; color: #666;">Dashed border style</p></div>`, html: `<div class="dashed-card">\n  <h4>Dashed</h4>\n  <p>Dashed border style</p>\n</div>`, css: `.dashed-card {\n  width: 85%;\n  background: #fff;\n  border: 2px dashed #ddd;\n  border-radius: 12px;\n  padding: 15px;\n  transition: all 0.3s;\n}\n\n.dashed-card:hover {\n  border-color: #007AFF;\n}\n\n.dashed-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.dashed-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Gradient Border Card", preview: `<div style="width: 85%; background: #fff; padding: 15px; border-radius: 12px; border: 2px solid transparent; background-clip: padding-box; position: relative;"><h4 style="margin: 0 0 5px; font-size: 14px;">Gradient</h4><p style="margin: 0; font-size: 11px; color: #666;">Gradient border</p></div>`, html: `<div class="gradient-border-card">\n  <h4>Gradient</h4>\n  <p>Gradient border</p>\n</div>`, css: `.gradient-border-card {\n  width: 85%;\n  background: #fff;\n  padding: 15px;\n  border-radius: 12px;\n  border: 2px solid transparent;\n  background-clip: padding-box;\n  position: relative;\n}\n\n.gradient-border-card::before {\n  content: '';\n  position: absolute;\n  top: -2px; left: -2px; right: -2px; bottom: -2px;\n  background: linear-gradient(45deg, #ff006e, #8338ec);\n  border-radius: 12px;\n  z-index: -1;\n}\n\n.gradient-border-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.gradient-border-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Success Card", preview: `<div style="width: 85%; background: #d4edda; border-left: 4px solid #28a745; border-radius: 8px; padding: 12px; color: #155724;"><strong>✓ Success</strong><p style="margin: 5px 0 0; font-size: 11px;">Operation completed</p></div>`, html: `<div class="success-card">\n  <strong>✓ Success</strong>\n  <p>Operation completed</p>\n</div>`, css: `.success-card {\n  width: 85%;\n  background: #d4edda;\n  border-left: 4px solid #28a745;\n  border-radius: 8px;\n  padding: 12px;\n  color: #155724;\n}\n\n.success-card p {\n  margin: 5px 0 0;\n  font-size: 11px;\n}` },
+                { name: "Error Card", preview: `<div style="width: 85%; background: #f8d7da; border-left: 4px solid #dc3545; border-radius: 8px; padding: 12px; color: #721c24;"><strong>✗ Error</strong><p style="margin: 5px 0 0; font-size: 11px;">Something went wrong</p></div>`, html: `<div class="error-card">\n  <strong>✗ Error</strong>\n  <p>Something went wrong</p>\n</div>`, css: `.error-card {\n  width: 85%;\n  background: #f8d7da;\n  border-left: 4px solid #dc3545;\n  border-radius: 8px;\n  padding: 12px;\n  color: #721c24;\n}\n\n.error-card p {\n  margin: 5px 0 0;\n  font-size: 11px;\n}` },
+                { name: "Info Card", preview: `<div style="width: 85%; background: #d1ecf1; border-left: 4px solid #17a2b8; border-radius: 8px; padding: 12px; color: #0c5460;"><strong>ℹ Info</strong><p style="margin: 5px 0 0; font-size: 11px;">Information message</p></div>`, html: `<div class="info-card">\n  <strong>ℹ Info</strong>\n  <p>Information message</p>\n</div>`, css: `.info-card {\n  width: 85%;\n  background: #d1ecf1;\n  border-left: 4px solid #17a2b8;\n  border-radius: 8px;\n  padding: 12px;\n  color: #0c5460;\n}\n\n.info-card p {\n  margin: 5px 0 0;\n  font-size: 11px;\n}` },
+                { name: "Testimonial Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><p style="margin: 0 0 10px; font-size: 12px; font-style: italic;">"Great product!"</p><div style="display: flex; align-items: center; gap: 8px;"><div style="width: 30px; height: 30px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%;"></div><span style="font-size: 11px; font-weight: 600;">Jane Doe</span></div></div>`, html: `<div class="testimonial-card">\n  <p>"Great product!"</p>\n  <div class="author">\n    <div class="avatar"></div>\n    <span>Jane Doe</span>\n  </div>\n</div>`, css: `.testimonial-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.testimonial-card p {\n  margin: 0 0 10px;\n  font-size: 12px;\n  font-style: italic;\n}\n\n.testimonial-card .author {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.testimonial-card .avatar {\n  width: 30px;\n  height: 30px;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 50%;\n}\n\n.testimonial-card span {\n  font-size: 11px;\n  font-weight: 600;\n}` },
+                { name: "Stats Card", preview: `<div style="width: 85%; background: linear-gradient(135deg, #ff6b6b, #ee5a6f); border-radius: 12px; padding: 15px; color: white; text-align: center;"><div style="font-size: 24px; font-weight: bold;">1.2K</div><div style="font-size: 11px; opacity: 0.9;">Total Users</div></div>`, html: `<div class="stats-card">\n  <div class="number">1.2K</div>\n  <div class="label">Total Users</div>\n</div>`, css: `.stats-card {\n  width: 85%;\n  background: linear-gradient(135deg, #ff6b6b, #ee5a6f);\n  border-radius: 12px;\n  padding: 15px;\n  color: white;\n  text-align: center;\n  transition: transform 0.3s;\n}\n\n.stats-card:hover {\n  transform: scale(1.05);\n}\n\n.stats-card .number {\n  font-size: 24px;\n  font-weight: bold;\n}\n\n.stats-card .label {\n  font-size: 11px;\n  opacity: 0.9;\n}` },
+                // الصفحة 3
+                { name: "Product Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="width: 100%; height: 50px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 8px; margin-bottom: 10px;"></div><h4 style="margin: 0 0 5px; font-size: 13px;">Product</h4><p style="margin: 0; font-size: 16px; font-weight: bold; color: #007AFF;">$99</p></div>`, html: `<div class="product-card">\n  <div class="image"></div>\n  <h4>Product</h4>\n  <p class="price">$99</p>\n</div>`, css: `.product-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.product-card .image {\n  width: 100%;\n  height: 50px;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 8px;\n  margin-bottom: 10px;\n}\n\n.product-card h4 {\n  margin: 0 0 5px;\n  font-size: 13px;\n}\n\n.product-card .price {\n  margin: 0;\n  font-size: 16px;\n  font-weight: bold;\n  color: #007AFF;\n}` },
+                { name: "Blog Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="font-size: 10px; color: #007AFF; margin-bottom: 5px;">TECHNOLOGY</div><h4 style="margin: 0 0 5px; font-size: 14px;">Blog Title</h4><p style="margin: 0; font-size: 11px; color: #666;">Blog description...</p></div>`, html: `<div class="blog-card">\n  <div class="category">TECHNOLOGY</div>\n  <h4>Blog Title</h4>\n  <p>Blog description...</p>\n</div>`, css: `.blog-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.blog-card .category {\n  font-size: 10px;\n  color: #007AFF;\n  margin-bottom: 5px;\n}\n\n.blog-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.blog-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Contact Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: center;"><div style="font-size: 28px; margin-bottom: 8px;">📧</div><h4 style="margin: 0 0 5px; font-size: 13px;">Contact Us</h4><p style="margin: 0; font-size: 10px; color: #666;">info@example.com</p></div>`, html: `<div class="contact-card">\n  <div class="icon">📧</div>\n  <h4>Contact Us</h4>\n  <p>info@example.com</p>\n</div>`, css: `.contact-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  text-align: center;\n}\n\n.contact-card .icon {\n  font-size: 28px;\n  margin-bottom: 8px;\n}\n\n.contact-card h4 {\n  margin: 0 0 5px;\n  font-size: 13px;\n}\n\n.contact-card p {\n  margin: 0;\n  font-size: 10px;\n  color: #666;\n}` },
+                { name: "Event Card", preview: `<div style="width: 85%; background: linear-gradient(135deg, #f093fb, #f5576c); border-radius: 12px; padding: 15px; color: white;"><div style="font-size: 10px; opacity: 0.9; margin-bottom: 5px;">DEC 25, 2024</div><h4 style="margin: 0 0 5px; font-size: 14px;">Event Name</h4><p style="margin: 0; font-size: 11px; opacity: 0.9;">Location details</p></div>`, html: `<div class="event-card">\n  <div class="date">DEC 25, 2024</div>\n  <h4>Event Name</h4>\n  <p>Location details</p>\n</div>`, css: `.event-card {\n  width: 85%;\n  background: linear-gradient(135deg, #f093fb, #f5576c);\n  border-radius: 12px;\n  padding: 15px;\n  color: white;\n  transition: transform 0.3s;\n}\n\n.event-card:hover {\n  transform: translateY(-3px);\n}\n\n.event-card .date {\n  font-size: 10px;\n  opacity: 0.9;\n  margin-bottom: 5px;\n}\n\n.event-card h4 {\n  margin: 0 0 5px;\n  font-size: 14px;\n}\n\n.event-card p {\n  margin: 0;\n  font-size: 11px;\n  opacity: 0.9;\n}` },
+                { name: "Team Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="width: 50px; height: 50px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; margin: 0 auto 8px;"></div><h4 style="margin: 0 0 3px; font-size: 13px;">Team Member</h4><p style="margin: 0; font-size: 10px; color: #888;">Developer</p></div>`, html: `<div class="team-card">\n  <div class="avatar"></div>\n  <h4>Team Member</h4>\n  <p>Developer</p>\n</div>`, css: `.team-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  text-align: center;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.team-card .avatar {\n  width: 50px;\n  height: 50px;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 50%;\n  margin: 0 auto 8px;\n}\n\n.team-card h4 {\n  margin: 0 0 3px;\n  font-size: 13px;\n}\n\n.team-card p {\n  margin: 0;\n  font-size: 10px;\n  color: #888;\n}` },
+                { name: "Social Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);"><div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;"><div style="width: 30px; height: 30px; background: #1877f2; border-radius: 50%;"></div><span style="font-size: 12px; font-weight: 600;">Facebook</span></div><p style="margin: 0; font-size: 11px; color: #666;">Follow us on social media</p></div>`, html: `<div class="social-card">\n  <div class="header">\n    <div class="icon"></div>\n    <span>Facebook</span>\n  </div>\n  <p>Follow us on social media</p>\n</div>`, css: `.social-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n}\n\n.social-card .header {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  margin-bottom: 8px;\n}\n\n.social-card .icon {\n  width: 30px;\n  height: 30px;\n  background: #1877f2;\n  border-radius: 50%;\n}\n\n.social-card span {\n  font-size: 12px;\n  font-weight: 600;\n}\n\n.social-card p {\n  margin: 0;\n  font-size: 11px;\n  color: #666;\n}` },
+                { name: "Notification Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: flex; gap: 10px;"><div style="width: 40px; height: 40px; background: #ff3b30; border-radius: 50%; flex-shrink: 0;"></div><div><h4 style="margin: 0 0 3px; font-size: 13px;">New Message</h4><p style="margin: 0; font-size: 10px; color: #666;">You have a new message</p></div></div>`, html: `<div class="notification-card">\n  <div class="icon"></div>\n  <div class="content">\n    <h4>New Message</h4>\n    <p>You have a new message</p>\n  </div>\n</div>`, css: `.notification-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  display: flex;\n  gap: 10px;\n}\n\n.notification-card .icon {\n  width: 40px;\n  height: 40px;\n  background: #ff3b30;\n  border-radius: 50%;\n  flex-shrink: 0;\n}\n\n.notification-card .content h4 {\n  margin: 0 0 3px;\n  font-size: 13px;\n}\n\n.notification-card .content p {\n  margin: 0;\n  font-size: 10px;\n  color: #666;\n}` },
+                { name: "Quote Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border-left: 4px solid #007AFF;"><p style="margin: 0 0 8px; font-size: 12px; font-style: italic;">"The only way to do great work is to love what you do."</p><span style="font-size: 10px; color: #666;">- Steve Jobs</span></div>`, html: `<div class="quote-card">\n  <p>"The only way to do great work is to love what you do."</p>\n  <span>- Steve Jobs</span>\n</div>`, css: `.quote-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  border-left: 4px solid #007AFF;\n}\n\n.quote-card p {\n  margin: 0 0 8px;\n  font-size: 12px;\n  font-style: italic;\n}\n\n.quote-card span {\n  font-size: 10px;\n  color: #666;\n}` },
+                { name: "Login Card", preview: `<div style="width: 85%; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: center;"><h4 style="margin: 0 0 10px; font-size: 14px;">Login</h4><div style="height: 25px; background: #f0f0f0; border-radius: 5px; margin-bottom: 8px;"></div><div style="height: 25px; background: #f0f0f0; border-radius: 5px; margin-bottom: 10px;"></div><div style="height: 25px; background: #007AFF; border-radius: 5px;"></div></div>`, html: `<div class="login-card">\n  <h4>Login</h4>\n  <div class="input"></div>\n  <div class="input"></div>\n  <div class="button"></div>\n</div>`, css: `.login-card {\n  width: 85%;\n  background: #fff;\n  border-radius: 12px;\n  padding: 15px;\n  box-shadow: 0 2px 10px rgba(0,0,0,0.1);\n  text-align: center;\n}\n\n.login-card h4 {\n  margin: 0 0 10px;\n  font-size: 14px;\n}\n\n.login-card .input {\n  height: 25px;\n  background: #f0f0f0;\n  border-radius: 5px;\n  margin-bottom: 8px;\n}\n\n.login-card .button {\n  height: 25px;\n  background: #007AFF;\n  border-radius: 5px;\n}` },
+                { name: "Weather Card", preview: `<div style="width: 85%; background: linear-gradient(135deg, #56ccf2, #2f80ed); border-radius: 12px; padding: 15px; color: white; text-align: center;"><div style="font-size: 28px; margin-bottom: 5px;">☀️</div><div style="font-size: 20px; font-weight: bold;">25°C</div><div style="font-size: 11px; opacity: 0.9;">Sunny</div></div>`, html: `<div class="weather-card">\n  <div class="icon">☀️</div>\n  <div class="temp">25°C</div>\n  <div class="desc">Sunny</div>\n</div>`, css: `.weather-card {\n  width: 85%;\n  background: linear-gradient(135deg, #56ccf2, #2f80ed);\n  border-radius: 12px;\n  padding: 15px;\n  color: white;\n  text-align: center;\n}\n\n.weather-card .icon {\n  font-size: 28px;\n  margin-bottom: 5px;\n}\n\n.weather-card .temp {\n  font-size: 20px;\n  font-weight: bold;\n}\n\n.weather-card .desc {\n  font-size: 11px;\n  opacity: 0.9;\n}` }
+            ],
+
+            // ===== قسم الأيقونات (Icons) - 30 مكون =====
+            icons: [
+                // الصفحة 1
+                { name: "Heart Icon", preview: `<div style="font-size: 40px; color: #ff3b30; animation: heartbeat 1.5s infinite;">❤</div><style>@keyframes heartbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}</style>`, html: `<div class="heart-icon">❤</div>`, css: `.heart-icon {\n  font-size: 40px;\n  color: #ff3b30;\n  animation: heartbeat 1.5s infinite;\n}\n\n@keyframes heartbeat {\n  0%, 100% { transform: scale(1); }\n  50% { transform: scale(1.2); }\n}` },
+                { name: "Star Icon", preview: `<div style="font-size: 40px; color: #FFD700;">★</div>`, html: `<div class="star-icon">★</div>`, css: `.star-icon {\n  font-size: 40px;\n  color: #FFD700;\n  cursor: pointer;\n  transition: transform 0.3s;\n}\n\n.star-icon:hover {\n  transform: scale(1.3) rotate(20deg);\n}` },
+                { name: "Check Icon", preview: `<div style="width: 50px; height: 50px; background: #34c759; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; font-weight: bold;">✓</div>`, html: `<div class="check-icon">✓</div>`, css: `.check-icon {\n  width: 50px;\n  height: 50px;\n  background: #34c759;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 24px;\n  font-weight: bold;\n  transition: transform 0.3s;\n}\n\n.check-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Bell Icon", preview: `<div style="font-size: 40px; color: #007AFF; animation: ring 2s infinite;">🔔</div><style>@keyframes ring{0%,100%{transform:rotate(0)}10%,30%{transform:rotate(-10deg)}20%,40%{transform:rotate(10deg)}50%{transform:rotate(0)}}</style>`, html: `<div class="bell-icon">🔔</div>`, css: `.bell-icon {\n  font-size: 40px;\n  color: #007AFF;\n  animation: ring 2s infinite;\n}\n\n@keyframes ring {\n  0%, 100% { transform: rotate(0); }\n  10%, 30% { transform: rotate(-10deg); }\n  20%, 40% { transform: rotate(10deg); }\n  50% { transform: rotate(0); }\n}` },
+                { name: "Home Icon", preview: `<div style="font-size: 40px; color: #333;">🏠</div>`, html: `<div class="home-icon">🏠</div>`, css: `.home-icon {\n  font-size: 40px;\n  color: #333;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.home-icon:hover {\n  transform: translateY(-5px);\n  color: #007AFF;\n}` },
+                { name: "User Icon", preview: `<div style="width: 50px; height: 50px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px;">👤</div>`, html: `<div class="user-icon">👤</div>`, css: `.user-icon {\n  width: 50px;\n  height: 50px;\n  background: linear-gradient(135deg, #667eea, #764ba2);\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 24px;\n  transition: transform 0.3s;\n}\n\n.user-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Settings Icon", preview: `<div style="font-size: 40px; color: #333; transition: transform 0.5s;" onmouseover="this.style.transform='rotate(180deg)'" onmouseout="this.style.transform='rotate(0)'">⚙</div>`, html: `<div class="settings-icon">⚙</div>`, css: `.settings-icon {\n  font-size: 40px;\n  color: #333;\n  cursor: pointer;\n  transition: transform 0.5s;\n}\n\n.settings-icon:hover {\n  transform: rotate(180deg);\n}` },
+                { name: "Search Icon", preview: `<div style="font-size: 40px; color: #007AFF;">🔍</div>`, html: `<div class="search-icon">🔍</div>`, css: `.search-icon {\n  font-size: 40px;\n  color: #007AFF;\n  cursor: pointer;\n  transition: transform 0.3s;\n}\n\n.search-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Mail Icon", preview: `<div style="font-size: 40px; color: #ff9500;">✉</div>`, html: `<div class="mail-icon">✉</div>`, css: `.mail-icon {\n  font-size: 40px;\n  color: #ff9500;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.mail-icon:hover {\n  transform: translateY(-5px);\n  color: #e68600;\n}` },
+                { name: "Phone Icon", preview: `<div style="font-size: 40px; color: #34c759;">📞</div>`, html: `<div class="phone-icon">📞</div>`, css: `.phone-icon {\n  font-size: 40px;\n  color: #34c759;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.phone-icon:hover {\n  transform: rotate(15deg);\n}` },
+                // الصفحة 2
+                { name: "Camera Icon", preview: `<div style="font-size: 40px; color: #5856d6;">📷</div>`, html: `<div class="camera-icon">📷</div>`, css: `.camera-icon {\n  font-size: 40px;\n  color: #5856d6;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.camera-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Lock Icon", preview: `<div style="font-size: 40px; color: #ff2d55;">🔒</div>`, html: `<div class="lock-icon">🔒</div>`, css: `.lock-icon {\n  font-size: 40px;\n  color: #ff2d55;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.lock-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Download Icon", preview: `<div style="font-size: 40px; color: #007AFF;">⬇</div>`, html: `<div class="download-icon">⬇</div>`, css: `.download-icon {\n  font-size: 40px;\n  color: #007AFF;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.download-icon:hover {\n  transform: translateY(5px);\n}` },
+                { name: "Upload Icon", preview: `<div style="font-size: 40px; color: #34c759;">⬆</div>`, html: `<div class="upload-icon">⬆</div>`, css: `.upload-icon {\n  font-size: 40px;\n  color: #34c759;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.upload-icon:hover {\n  transform: translateY(-5px);\n}` },
+                { name: "Share Icon", preview: `<div style="font-size: 40px; color: #5ac8fa;">↗</div>`, html: `<div class="share-icon">↗</div>`, css: `.share-icon {\n  font-size: 40px;\n  color: #5ac8fa;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.share-icon:hover {\n  transform: rotate(45deg);\n}` },
+                { name: "Edit Icon", preview: `<div style="font-size: 40px; color: #ff9500;">✎</div>`, html: `<div class="edit-icon">✎</div>`, css: `.edit-icon {\n  font-size: 40px;\n  color: #ff9500;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.edit-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Delete Icon", preview: `<div style="font-size: 40px; color: #ff3b30;">🗑</div>`, html: `<div class="delete-icon">🗑</div>`, css: `.delete-icon {\n  font-size: 40px;\n  color: #ff3b30;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.delete-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Plus Icon", preview: `<div style="width: 50px; height: 50px; background: #007AFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 28px; font-weight: bold;">+</div>`, html: `<div class="plus-icon">+</div>`, css: `.plus-icon {\n  width: 50px;\n  height: 50px;\n  background: #007AFF;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 28px;\n  font-weight: bold;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.plus-icon:hover {\n  transform: rotate(90deg) scale(1.1);\n}` },
+                { name: "Minus Icon", preview: `<div style="width: 50px; height: 50px; background: #ff3b30; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 28px; font-weight: bold;">−</div>`, html: `<div class="minus-icon">−</div>`, css: `.minus-icon {\n  width: 50px;\n  height: 50px;\n  background: #ff3b30;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 28px;\n  font-weight: bold;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.minus-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Close Icon", preview: `<div style="width: 50px; height: 50px; background: #8e8e93; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; font-weight: bold;">✕</div>`, html: `<div class="close-icon">✕</div>`, css: `.close-icon {\n  width: 50px;\n  height: 50px;\n  background: #8e8e93;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 24px;\n  font-weight: bold;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.close-icon:hover {\n  transform: rotate(90deg);\n  background: #ff3b30;\n}` },
+                // الصفحة 3
+                { name: "Menu Icon", preview: `<div style="font-size: 40px; color: #333;">☰</div>`, html: `<div class="menu-icon">☰</div>`, css: `.menu-icon {\n  font-size: 40px;\n  color: #333;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.menu-icon:hover {\n  color: #007AFF;\n}` },
+                { name: "Location Icon", preview: `<div style="font-size: 40px; color: #ff3b30;">📍</div>`, html: `<div class="location-icon">📍</div>`, css: `.location-icon {\n  font-size: 40px;\n  color: #ff3b30;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.location-icon:hover {\n  transform: translateY(-5px);\n}` },
+                { name: "Calendar Icon", preview: `<div style="font-size: 40px; color: #007AFF;">📅</div>`, html: `<div class="calendar-icon">📅</div>`, css: `.calendar-icon {\n  font-size: 40px;\n  color: #007AFF;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.calendar-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Clock Icon", preview: `<div style="font-size: 40px; color: #5856d6;">⏰</div>`, html: `<div class="clock-icon">⏰</div>`, css: `.clock-icon {\n  font-size: 40px;\n  color: #5856d6;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.clock-icon:hover {\n  transform: rotate(30deg);\n}` },
+                { name: "Bookmark Icon", preview: `<div style="font-size: 40px; color: #ff9500;">🔖</div>`, html: `<div class="bookmark-icon">🔖</div>`, css: `.bookmark-icon {\n  font-size: 40px;\n  color: #ff9500;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.bookmark-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Filter Icon", preview: `<div style="font-size: 40px; color: #333;">⚙</div>`, html: `<div class="filter-icon">⚙</div>`, css: `.filter-icon {\n  font-size: 40px;\n  color: #333;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.filter-icon:hover {\n  transform: rotate(180deg);\n}` },
+                { name: "Play Icon", preview: `<div style="width: 50px; height: 50px; background: #ff3b30; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px;">▶</div>`, html: `<div class="play-icon">▶</div>`, css: `.play-icon {\n  width: 50px;\n  height: 50px;\n  background: #ff3b30;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 24px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.play-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Pause Icon", preview: `<div style="width: 50px; height: 50px; background: #007AFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px;">⏸</div>`, html: `<div class="pause-icon">⏸</div>`, css: `.pause-icon {\n  width: 50px;\n  height: 50px;\n  background: #007AFF;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  color: white;\n  font-size: 24px;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.pause-icon:hover {\n  transform: scale(1.1);\n}` },
+                { name: "Volume Icon", preview: `<div style="font-size: 40px; color: #333;">🔊</div>`, html: `<div class="volume-icon">🔊</div>`, css: `.volume-icon {\n  font-size: 40px;\n  color: #333;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.volume-icon:hover {\n  transform: scale(1.2);\n}` },
+                { name: "Lightning Icon", preview: `<div style="font-size: 40px; color: #ff9500;">⚡</div>`, html: `<div class="lightning-icon">⚡</div>`, css: `.lightning-icon {\n  font-size: 40px;\n  color: #ff9500;\n  cursor: pointer;\n  transition: all 0.3s;\n}\n\n.lightning-icon:hover {\n  animation: flash 0.5s;\n}\n\n@keyframes flash {\n  0%, 100% { opacity: 1; }\n  50% { opacity: 0.3; }\n}` }
+            ],
+
+            // ===== قسم المحملات (Loaders) - 30 مكون =====
+            loaders: [
+                // الصفحة 1
+                { name: "Spinner Loader", preview: `<div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #007AFF; border-radius: 50%; animation: spin 1s linear infinite;"></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>`, html: `<div class="spinner-loader"></div>`, css: `.spinner-loader {\n  width: 40px;\n  height: 40px;\n  border: 4px solid #f3f3f3;\n  border-top: 4px solid #007AFF;\n  border-radius: 50%;\n  animation: spin 1s linear infinite;\n}\n\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Dots Loader", preview: `<div style="display: flex; gap: 6px;"><div style="width: 12px; height: 12px; background: #007AFF; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; animation-delay: -0.32s;"></div><div style="width: 12px; height: 12px; background: #007AFF; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; animation-delay: -0.16s;"></div><div style="width: 12px; height: 12px; background: #007AFF; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both;"></div></div><style>@keyframes bounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}</style>`, html: `<div class="dots-loader">\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.dots-loader {\n  display: flex;\n  gap: 6px;\n}\n\n.dots-loader span {\n  width: 12px;\n  height: 12px;\n  background: #007AFF;\n  border-radius: 50%;\n  animation: bounce 1.4s infinite ease-in-out both;\n}\n\n.dots-loader span:nth-child(1) { animation-delay: -0.32s; }\n.dots-loader span:nth-child(2) { animation-delay: -0.16s; }\n\n@keyframes bounce {\n  0%, 80%, 100% { transform: scale(0); }\n  40% { transform: scale(1); }\n}` },
+                { name: "Pulse Loader", preview: `<div style="width: 40px; height: 40px; background: #007AFF; border-radius: 50%; animation: pulse 1.5s ease-in-out infinite;"></div><style>@keyframes pulse{0%{transform:scale(0.8);opacity:1}100%{transform:scale(1.5);opacity:0}}</style>`, html: `<div class="pulse-loader"></div>`, css: `.pulse-loader {\n  width: 40px;\n  height: 40px;\n  background: #007AFF;\n  border-radius: 50%;\n  animation: pulse 1.5s ease-in-out infinite;\n}\n\n@keyframes pulse {\n  0% { transform: scale(0.8); opacity: 1; }\n  100% { transform: scale(1.5); opacity: 0; }\n}` },
+                { name: "Wave Loader", preview: `<div style="display: flex; gap: 4px; align-items: center;"><div style="width: 4px; height: 25px; background: #007AFF; border-radius: 2px; animation: wave 1.2s ease-in-out infinite;"></div><div style="width: 4px; height: 25px; background: #007AFF; border-radius: 2px; animation: wave 1.2s ease-in-out infinite; animation-delay: 0.1s;"></div><div style="width: 4px; height: 25px; background: #007AFF; border-radius: 2px; animation: wave 1.2s ease-in-out infinite; animation-delay: 0.2s;"></div><div style="width: 4px; height: 25px; background: #007AFF; border-radius: 2px; animation: wave 1.2s ease-in-out infinite; animation-delay: 0.3s;"></div></div><style>@keyframes wave{0%,100%{height:10px}50%{height:30px}}</style>`, html: `<div class="wave-loader">\n  <span></span>\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.wave-loader {\n  display: flex;\n  gap: 4px;\n  align-items: center;\n}\n\n.wave-loader span {\n  width: 4px;\n  height: 25px;\n  background: #007AFF;\n  border-radius: 2px;\n  animation: wave 1.2s ease-in-out infinite;\n}\n\n.wave-loader span:nth-child(2) { animation-delay: 0.1s; }\n.wave-loader span:nth-child(3) { animation-delay: 0.2s; }\n.wave-loader span:nth-child(4) { animation-delay: 0.3s; }\n\n@keyframes wave {\n  0%, 100% { height: 10px; }\n  50% { height: 30px; }\n}` },
+                { name: "Skeleton Loader", preview: `<div style="width: 85%; height: 60px; background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; border-radius: 8px; animation: shimmer 1.5s infinite;"></div><style>@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}</style>`, html: `<div class="skeleton-loader"></div>`, css: `.skeleton-loader {\n  width: 85%;\n  height: 60px;\n  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);\n  background-size: 200% 100%;\n  border-radius: 8px;\n  animation: shimmer 1.5s infinite;\n}\n\n@keyframes shimmer {\n  0% { background-position: 200% 0; }\n  100% { background-position: -200% 0; }\n}` },
+                { name: "Progress Bar", preview: `<div style="width: 85%; height: 8px; background: #e0e0e0; border-radius: 10px; overflow: hidden;"><div style="width: 70%; height: 100%; background: linear-gradient(90deg, #007AFF, #00C6FF); border-radius: 10px; animation: progress 2s ease-in-out infinite;"></div></div><style>@keyframes progress{0%,100%{width:30%}50%{width:90%}}</style>`, html: `<div class="progress-bar">\n  <div class="progress-fill"></div>\n</div>`, css: `.progress-bar {\n  width: 85%;\n  height: 8px;\n  background: #e0e0e0;\n  border-radius: 10px;\n  overflow: hidden;\n}\n\n.progress-fill {\n  width: 70%;\n  height: 100%;\n  background: linear-gradient(90deg, #007AFF, #00C6FF);\n  border-radius: 10px;\n  animation: progress 2s ease-in-out infinite;\n}\n\n@keyframes progress {\n  0%, 100% { width: 30%; }\n  50% { width: 90%; }\n}` },
+                { name: "Ring Loader", preview: `<div style="width: 40px; height: 40px; border: 4px solid transparent; border-top: 4px solid #ff3b30; border-right: 4px solid #ff3b30; border-radius: 50%; animation: spin 1s linear infinite;"></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>`, html: `<div class="ring-loader"></div>`, css: `.ring-loader {\n  width: 40px;\n  height: 40px;\n  border: 4px solid transparent;\n  border-top: 4px solid #ff3b30;\n  border-right: 4px solid #ff3b30;\n  border-radius: 50%;\n  animation: spin 1s linear infinite;\n}\n\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Bounce Loader", preview: `<div style="width: 40px; height: 40px; background: #34c759; border-radius: 50%; animation: bounceLoader 1s infinite;"></div><style>@keyframes bounceLoader{0%,100%{transform:translateY(0)}50%{transform:translateY(-20px)}}</style>`, html: `<div class="bounce-loader"></div>`, css: `.bounce-loader {\n  width: 40px;\n  height: 40px;\n  background: #34c759;\n  border-radius: 50%;\n  animation: bounceLoader 1s infinite;\n}\n\n@keyframes bounceLoader {\n  0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(-20px); }\n}` },
+                { name: "Square Loader", preview: `<div style="width: 40px; height: 40px; background: #ff9500; animation: rotateLoader 1.5s infinite;"></div><style>@keyframes rotateLoader{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}</style>`, html: `<div class="square-loader"></div>`, css: `.square-loader {\n  width: 40px;\n  height: 40px;\n  background: #ff9500;\n  animation: rotateLoader 1.5s infinite;\n}\n\n@keyframes rotateLoader {\n  0% { transform: rotate(0); }\n  100% { transform: rotate(360deg); }\n}` },
+                { name: "Dual Ring Loader", preview: `<div style="width: 40px; height: 40px; border: 4px solid transparent; border-top: 4px solid #007AFF; border-bottom: 4px solid #ff3b30; border-radius: 50%; animation: spin 1s linear infinite;"></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>`, html: `<div class="dual-ring-loader"></div>`, css: `.dual-ring-loader {\n  width: 40px;\n  height: 40px;\n  border: 4px solid transparent;\n  border-top: 4px solid #007AFF;\n  border-bottom: 4px solid #ff3b30;\n  border-radius: 50%;\n  animation: spin 1s linear infinite;\n}\n\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}` },
+                // الصفحة 2
+                { name: "Gradient Spinner", preview: `<div style="width: 40px; height: 40px; border: 4px solid transparent; border-top: 4px solid; border-image: linear-gradient(45deg, #ff006e, #8338ec) 1; border-radius: 50%; animation: spin 1s linear infinite;"></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>`, html: `<div class="gradient-spinner"></div>`, css: `.gradient-spinner {\n  width: 40px;\n  height: 40px;\n  border: 4px solid transparent;\n  border-top: 4px solid #ff006e;\n  border-right: 4px solid #8338ec;\n  border-radius: 50%;\n  animation: spin 1s linear infinite;\n}\n\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Flipping Square", preview: `<div style="width: 40px; height: 40px; background: #5856d6; animation: flipLoader 1.2s infinite;"></div><style>@keyframes flipLoader{0%{transform:perspective(120px) rotateX(0) rotateY(0)}50%{transform:perspective(120px) rotateX(-180deg) rotateY(0)}100%{transform:perspective(120px) rotateX(-180deg) rotateY(-180deg)}}</style>`, html: `<div class="flip-square"></div>`, css: `.flip-square {\n  width: 40px;\n  height: 40px;\n  background: #5856d6;\n  animation: flipLoader 1.2s infinite;\n}\n\n@keyframes flipLoader {\n  0% { transform: perspective(120px) rotateX(0) rotateY(0); }\n  50% { transform: perspective(120px) rotateX(-180deg) rotateY(0); }\n  100% { transform: perspective(120px) rotateX(-180deg) rotateY(-180deg); }\n}` },
+                { name: "Rotating Plane", preview: `<div style="width: 40px; height: 40px; background: #007AFF; animation: rotatePlane 1.2s infinite;"></div><style>@keyframes rotatePlane{0%{transform:perspective(120px) rotateX(0) rotateY(0)}50%{transform:perspective(120px) rotateX(-180deg) rotateY(0)}100%{transform:perspective(120px) rotateX(-180deg) rotateY(-180deg)}}</style>`, html: `<div class="rotating-plane"></div>`, css: `.rotating-plane {\n  width: 40px;\n  height: 40px;\n  background: #007AFF;\n  animation: rotatePlane 1.2s infinite;\n}\n\n@keyframes rotatePlane {\n  0% { transform: perspective(120px) rotateX(0) rotateY(0); }\n  50% { transform: perspective(120px) rotateX(-180deg) rotateY(0); }\n  100% { transform: perspective(120px) rotateX(-180deg) rotateY(-180deg); }\n}` },
+                { name: "Double Bounce", preview: `<div style="position: relative; width: 40px; height: 40px;"><div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; background: #34c759; opacity: 0.6; animation: doubleBounce 2s infinite ease-in-out;"></div><div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; background: #34c759; opacity: 0.6; animation: doubleBounce 2s infinite ease-in-out; animation-delay: -1s;"></div></div><style>@keyframes doubleBounce{0%,100%{transform:scale(0)}50%{transform:scale(1)}}</style>`, html: `<div class="double-bounce">\n  <div></div>\n  <div></div>\n</div>`, css: `.double-bounce {\n  position: relative;\n  width: 40px;\n  height: 40px;\n}\n\n.double-bounce div {\n  position: absolute;\n  width: 100%;\n  height: 100%;\n  border-radius: 50%;\n  background: #34c759;\n  opacity: 0.6;\n  animation: doubleBounce 2s infinite ease-in-out;\n}\n\n.double-bounce div:nth-child(2) {\n  animation-delay: -1s;\n}\n\n@keyframes doubleBounce {\n  0%, 100% { transform: scale(0); }\n  50% { transform: scale(1); }\n}` },
+                { name: "Chasing Dots", preview: `<div style="position: relative; width: 40px; height: 40px; animation: chasingRotate 2s infinite linear;"><div style="position: absolute; width: 60%; height: 60%; border-radius: 50%; background: #ff9500; animation: chasingBounce 2s infinite ease-in-out;"></div><div style="position: absolute; width: 60%; height: 60%; bottom: 0; border-radius: 50%; background: #ff9500; animation: chasingBounce 2s infinite ease-in-out; animation-delay: -1s;"></div></div><style>@keyframes chasingRotate{100%{transform:rotate(360deg)}}@keyframes chasingBounce{0%,100%{transform:scale(0)}50%{transform:scale(1)}}</style>`, html: `<div class="chasing-dots">\n  <div></div>\n  <div></div>\n</div>`, css: `.chasing-dots {\n  position: relative;\n  width: 40px;\n  height: 40px;\n  animation: chasingRotate 2s infinite linear;\n}\n\n.chasing-dots div {\n  position: absolute;\n  width: 60%;\n  height: 60%;\n  border-radius: 50%;\n  background: #ff9500;\n  animation: chasingBounce 2s infinite ease-in-out;\n}\n\n.chasing-dots div:nth-child(2) {\n  bottom: 0;\n  animation-delay: -1s;\n}\n\n@keyframes chasingRotate {\n  100% { transform: rotate(360deg); }\n}\n\n@keyframes chasingBounce {\n  0%, 100% { transform: scale(0); }\n  50% { transform: scale(1); }\n}` },
+                { name: "Three Dots", preview: `<div style="display: flex; gap: 8px; align-items: center;"><div style="width: 12px; height: 12px; background: #ff2d55; border-radius: 50%; animation: threeDots 1.4s infinite ease-in-out both;"></div><div style="width: 12px; height: 12px; background: #ff2d55; border-radius: 50%; animation: threeDots 1.4s infinite ease-in-out both; animation-delay: 0.2s;"></div><div style="width: 12px; height: 12px; background: #ff2d55; border-radius: 50%; animation: threeDots 1.4s infinite ease-in-out both; animation-delay: 0.4s;"></div></div><style>@keyframes threeDots{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}</style>`, html: `<div class="three-dots">\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.three-dots {\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n\n.three-dots span {\n  width: 12px;\n  height: 12px;\n  background: #ff2d55;\n  border-radius: 50%;\n  animation: threeDots 1.4s infinite ease-in-out both;\n}\n\n.three-dots span:nth-child(2) { animation-delay: 0.2s; }\n.three-dots span:nth-child(3) { animation-delay: 0.4s; }\n\n@keyframes threeDots {\n  0%, 80%, 100% { transform: scale(0); }\n  40% { transform: scale(1); }\n}` },
+                { name: "Cube Grid", preview: `<div style="display: grid; grid-template-columns: repeat(3, 12px); gap: 2px;"><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out; animation-delay: 0.1s;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out; animation-delay: 0.2s;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out; animation-delay: 0.3s;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out; animation-delay: 0.4s;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; animation: cubeGrid 1.3s infinite ease-in-out; animation-delay: 0.5s;"></div></div><style>@keyframes cubeGrid{0%,70%,100%{transform:scale3D(1,1,1)}35%{transform:scale3D(0,0,1)}}</style>`, html: `<div class="cube-grid">\n  <span></span><span></span><span></span>\n  <span></span><span></span><span></span>\n</div>`, css: `.cube-grid {\n  display: grid;\n  grid-template-columns: repeat(3, 12px);\n  gap: 2px;\n}\n\n.cube-grid span {\n  width: 12px;\n  height: 12px;\n  background: #5ac8fa;\n  animation: cubeGrid 1.3s infinite ease-in-out;\n}\n\n.cube-grid span:nth-child(1) { animation-delay: 0s; }\n.cube-grid span:nth-child(2) { animation-delay: 0.1s; }\n.cube-grid span:nth-child(3) { animation-delay: 0.2s; }\n.cube-grid span:nth-child(4) { animation-delay: 0.3s; }\n.cube-grid span:nth-child(5) { animation-delay: 0.4s; }\n.cube-grid span:nth-child(6) { animation-delay: 0.5s; }\n\n@keyframes cubeGrid {\n  0%, 70%, 100% { transform: scale3D(1, 1, 1); }\n  35% { transform: scale3D(0, 0, 1); }\n}` },
+                { name: "Folding Cube", preview: `<div style="width: 40px; height: 40px; position: relative; transform: rotate(45deg);"><div style="position: absolute; width: 50%; height: 50%; background: #af52de; animation: foldCube 2.4s infinite linear both; transform-origin: 100% 100%;"></div><div style="position: absolute; width: 50%; height: 50%; background: #af52de; animation: foldCube 2.4s infinite linear both; transform-origin: 100% 100%; animation-delay: 0.3s;"></div></div><style>@keyframes foldCube{0%,10%{transform:perspective(140px) rotateX(-180deg);opacity:0}25%,75%{transform:perspective(140px) rotateX(0);opacity:1}90%,100%{transform:perspective(140px) rotateY(180deg);opacity:0}}</style>`, html: `<div class="folding-cube">\n  <div></div>\n  <div></div>\n</div>`, css: `.folding-cube {\n  width: 40px;\n  height: 40px;\n  position: relative;\n  transform: rotate(45deg);\n}\n\n.folding-cube div {\n  position: absolute;\n  width: 50%;\n  height: 50%;\n  background: #af52de;\n  animation: foldCube 2.4s infinite linear both;\n  transform-origin: 100% 100%;\n}\n\n.folding-cube div:nth-child(2) {\n  animation-delay: 0.3s;\n}\n\n@keyframes foldCube {\n  0%, 10% { transform: perspective(140px) rotateX(-180deg); opacity: 0; }\n  25%, 75% { transform: perspective(140px) rotateX(0); opacity: 1; }\n  90%, 100% { transform: perspective(140px) rotateY(180deg); opacity: 0; }\n}` },
+                { name: "Circle Loader", preview: `<div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #ff3b30; border-right: 4px solid #ff9500; border-bottom: 4px solid #34c759; border-left: 4px solid #007AFF; border-radius: 50%; animation: spin 1s linear infinite;"></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>`, html: `<div class="circle-loader"></div>`, css: `.circle-loader {\n  width: 40px;\n  height: 40px;\n  border: 4px solid #f3f3f3;\n  border-top: 4px solid #ff3b30;\n  border-right: 4px solid #ff9500;\n  border-bottom: 4px solid #34c759;\n  border-left: 4px solid #007AFF;\n  border-radius: 50%;\n  animation: spin 1s linear infinite;\n}\n\n@keyframes spin {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Heartbeat Loader", preview: `<div style="font-size: 40px; color: #ff2d55; animation: heartbeatLoader 1s infinite;">❤</div><style>@keyframes heartbeatLoader{0%,100%{transform:scale(1)}25%{transform:scale(1.3)}50%{transform:scale(1)}75%{transform:scale(1.2)}}</style>`, html: `<div class="heartbeat-loader">❤</div>`, css: `.heartbeat-loader {\n  font-size: 40px;\n  color: #ff2d55;\n  animation: heartbeatLoader 1s infinite;\n}\n\n@keyframes heartbeatLoader {\n  0%, 100% { transform: scale(1); }\n  25% { transform: scale(1.3); }\n  50% { transform: scale(1); }\n  75% { transform: scale(1.2); }\n}` },
+                // الصفحة 3
+                { name: "Rotating Squares", preview: `<div style="display: flex; gap: 6px;"><div style="width: 16px; height: 16px; background: #007AFF; animation: rotateSquare 1.5s infinite;"></div><div style="width: 16px; height: 16px; background: #34c759; animation: rotateSquare 1.5s infinite; animation-delay: 0.2s;"></div><div style="width: 16px; height: 16px; background: #ff9500; animation: rotateSquare 1.5s infinite; animation-delay: 0.4s;"></div></div><style>@keyframes rotateSquare{0%{transform:rotate(0)}50%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}</style>`, html: `<div class="rotating-squares">\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.rotating-squares {\n  display: flex;\n  gap: 6px;\n}\n\n.rotating-squares span {\n  width: 16px;\n  height: 16px;\n  background: #007AFF;\n  animation: rotateSquare 1.5s infinite;\n}\n\n.rotating-squares span:nth-child(2) {\n  background: #34c759;\n  animation-delay: 0.2s;\n}\n\n.rotating-squares span:nth-child(3) {\n  background: #ff9500;\n  animation-delay: 0.4s;\n}\n\n@keyframes rotateSquare {\n  0% { transform: rotate(0); }\n  50% { transform: rotate(180deg); }\n  100% { transform: rotate(360deg); }\n}` },
+                { name: "Pulsing Circle", preview: `<div style="width: 40px; height: 40px; position: relative;"><div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; background: #5856d6; animation: pulsingCircle 1.5s infinite;"></div><div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; background: #5856d6; animation: pulsingCircle 1.5s infinite; animation-delay: 0.5s;"></div></div><style>@keyframes pulsingCircle{0%{transform:scale(0.5);opacity:1}100%{transform:scale(1.5);opacity:0}}</style>`, html: `<div class="pulsing-circle">\n  <div></div>\n  <div></div>\n</div>`, css: `.pulsing-circle {\n  width: 40px;\n  height: 40px;\n  position: relative;\n}\n\n.pulsing-circle div {\n  position: absolute;\n  width: 100%;\n  height: 100%;\n  border-radius: 50%;\n  background: #5856d6;\n  animation: pulsingCircle 1.5s infinite;\n}\n\n.pulsing-circle div:nth-child(2) {\n  animation-delay: 0.5s;\n}\n\n@keyframes pulsingCircle {\n  0% { transform: scale(0.5); opacity: 1; }\n  100% { transform: scale(1.5); opacity: 0; }\n}` },
+                { name: "Bouncing Bars", preview: `<div style="display: flex; gap: 4px; align-items: center;"><div style="width: 6px; height: 30px; background: #ff3b30; animation: bouncingBar 1s infinite;"></div><div style="width: 6px; height: 30px; background: #ff9500; animation: bouncingBar 1s infinite; animation-delay: 0.1s;"></div><div style="width: 6px; height: 30px; background: #34c759; animation: bouncingBar 1s infinite; animation-delay: 0.2s;"></div><div style="width: 6px; height: 30px; background: #007AFF; animation: bouncingBar 1s infinite; animation-delay: 0.3s;"></div></div><style>@keyframes bouncingBar{0%,100%{transform:scaleY(0.5)}50%{transform:scaleY(1.5)}}</style>`, html: `<div class="bouncing-bars">\n  <span></span>\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.bouncing-bars {\n  display: flex;\n  gap: 4px;\n  align-items: center;\n}\n\n.bouncing-bars span {\n  width: 6px;\n  height: 30px;\n  background: #ff3b30;\n  animation: bouncingBar 1s infinite;\n}\n\n.bouncing-bars span:nth-child(2) {\n  background: #ff9500;\n  animation-delay: 0.1s;\n}\n\n.bouncing-bars span:nth-child(3) {\n  background: #34c759;\n  animation-delay: 0.2s;\n}\n\n.bouncing-bars span:nth-child(4) {\n  background: #007AFF;\n  animation-delay: 0.3s;\n}\n\n@keyframes bouncingBar {\n  0%, 100% { transform: scaleY(0.5); }\n  50% { transform: scaleY(1.5); }\n}` },
+                { name: "Spinning Dots", preview: `<div style="position: relative; width: 40px; height: 40px; animation: spinningDotsRotate 2s infinite linear;"><div style="position: absolute; width: 10px; height: 10px; background: #af52de; border-radius: 50%; top: 0; left: 50%; transform: translateX(-50%);"></div><div style="position: absolute; width: 10px; height: 10px; background: #af52de; border-radius: 50%; bottom: 0; left: 50%; transform: translateX(-50%);"></div></div><style>@keyframes spinningDotsRotate{to{transform:rotate(360deg)}}</style>`, html: `<div class="spinning-dots">\n  <div></div>\n  <div></div>\n</div>`, css: `.spinning-dots {\n  position: relative;\n  width: 40px;\n  height: 40px;\n  animation: spinningDotsRotate 2s infinite linear;\n}\n\n.spinning-dots div {\n  position: absolute;\n  width: 10px;\n  height: 10px;\n  background: #af52de;\n  border-radius: 50%;\n}\n\n.spinning-dots div:first-child {\n  top: 0;\n  left: 50%;\n  transform: translateX(-50%);\n}\n\n.spinning-dots div:last-child {\n  bottom: 0;\n  left: 50%;\n  transform: translateX(-50%);\n}\n\n@keyframes spinningDotsRotate {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Growing Ring", preview: `<div style="width: 40px; height: 40px; border: 4px solid #007AFF; border-radius: 50%; animation: growingRing 1.5s infinite;"></div><style>@keyframes growingRing{0%{transform:scale(0.5);opacity:1}100%{transform:scale(1.5);opacity:0}}</style>`, html: `<div class="growing-ring"></div>`, css: `.growing-ring {\n  width: 40px;\n  height: 40px;\n  border: 4px solid #007AFF;\n  border-radius: 50%;\n  animation: growingRing 1.5s infinite;\n}\n\n@keyframes growingRing {\n  0% { transform: scale(0.5); opacity: 1; }\n  100% { transform: scale(1.5); opacity: 0; }\n}` },
+                { name: "Rotating Border", preview: `<div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #ff2d55; border-radius: 50%; animation: rotatingBorder 0.8s linear infinite;"></div><style>@keyframes rotatingBorder{to{transform:rotate(360deg)}}</style>`, html: `<div class="rotating-border"></div>`, css: `.rotating-border {\n  width: 40px;\n  height: 40px;\n  border: 4px solid #f3f3f3;\n  border-top: 4px solid #ff2d55;\n  border-radius: 50%;\n  animation: rotatingBorder 0.8s linear infinite;\n}\n\n@keyframes rotatingBorder {\n  to { transform: rotate(360deg); }\n}` },
+                { name: "Fade Loader", preview: `<div style="display: flex; gap: 6px;"><div style="width: 12px; height: 12px; background: #333; border-radius: 50%; animation: fadeLoader 1s infinite;"></div><div style="width: 12px; height: 12px; background: #333; border-radius: 50%; animation: fadeLoader 1s infinite; animation-delay: 0.2s;"></div><div style="width: 12px; height: 12px; background: #333; border-radius: 50%; animation: fadeLoader 1s infinite; animation-delay: 0.4s;"></div></div><style>@keyframes fadeLoader{0%,100%{opacity:0.3}50%{opacity:1}}</style>`, html: `<div class="fade-loader">\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.fade-loader {\n  display: flex;\n  gap: 6px;\n}\n\n.fade-loader span {\n  width: 12px;\n  height: 12px;\n  background: #333;\n  border-radius: 50%;\n  animation: fadeLoader 1s infinite;\n}\n\n.fade-loader span:nth-child(2) { animation-delay: 0.2s; }\n.fade-loader span:nth-child(3) { animation-delay: 0.4s; }\n\n@keyframes fadeLoader {\n  0%, 100% { opacity: 0.3; }\n  50% { opacity: 1; }\n}` },
+                { name: "Scale Loader", preview: `<div style="display: flex; gap: 6px;"><div style="width: 12px; height: 12px; background: #5ac8fa; border-radius: 50%; animation: scaleLoader 1s infinite;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; border-radius: 50%; animation: scaleLoader 1s infinite; animation-delay: 0.2s;"></div><div style="width: 12px; height: 12px; background: #5ac8fa; border-radius: 50%; animation: scaleLoader 1s infinite; animation-delay: 0.4s;"></div></div><style>@keyframes scaleLoader{0%,100%{transform:scale(0.5)}50%{transform:scale(1.2)}}</style>`, html: `<div class="scale-loader">\n  <span></span>\n  <span></span>\n  <span></span>\n</div>`, css: `.scale-loader {\n  display: flex;\n  gap: 6px;\n}\n\n.scale-loader span {\n  width: 12px;\n  height: 12px;\n  background: #5ac8fa;\n  border-radius: 50%;\n  animation: scaleLoader 1s infinite;\n}\n\n.scale-loader span:nth-child(2) { animation-delay: 0.2s; }\n.scale-loader span:nth-child(3) { animation-delay: 0.4s; }\n\n@keyframes scaleLoader {\n  0%, 100% { transform: scale(0.5); }\n  50% { transform: scale(1.2); }\n}` },
+                { name: "Orbit Loader", preview: `<div style="position: relative; width: 40px; height: 40px;"><div style="position: absolute; width: 10px; height: 10px; background: #ff9500; border-radius: 50%; top: 0; left: 50%; transform: translateX(-50%); animation: orbitLoader 1.5s infinite linear;"></div></div><style>@keyframes orbitLoader{to{transform:translateX(-50%) rotate(360deg);transform-origin:center 20px}}</style>`, html: `<div class="orbit-loader">\n  <div></div>\n</div>`, css: `.orbit-loader {\n  position: relative;\n  width: 40px;\n  height: 40px;\n}\n\n.orbit-loader div {\n  position: absolute;\n  width: 10px;\n  height: 10px;\n  background: #ff9500;\n  border-radius: 50%;\n  top: 0;\n  left: 50%;\n  transform: translateX(-50%);\n  animation: orbitLoader 1.5s infinite linear;\n}\n\n@keyframes orbitLoader {\n  to {\n    transform: translateX(-50%) rotate(360deg);\n    transform-origin: center 20px;\n  }\n}` }
+            ]
+        };
+
+        // --- متغيرات نظام التبويبات والصفحات ---
+        const ITEMS_PER_PAGE = 10;
+        let currentComponentTab = 'buttons';
+        let currentPage = 1;
+
+        // --- عناصر التحكم ---
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsPopup = document.getElementById('settingsPopup');
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const codeModal = document.getElementById('codeModal');
+        const aboutModal = document.getElementById('aboutModal');
+        let currentComponent = null;
+
+        settingsBtn.addEventListener('click', (e) => { e.stopPropagation(); settingsPopup.classList.toggle('active'); });
+        document.addEventListener('click', (e) => { if (!settingsPopup.contains(e.target) && e.target !== settingsBtn) settingsPopup.classList.remove('active'); });
+        darkModeToggle.addEventListener('click', () => { darkModeToggle.classList.toggle('on'); document.body.classList.toggle('dark-mode'); });
+
+        function changeLang(lang) {
+            document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.documentElement.lang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = translations[lang][el.getAttribute('data-i18n')]);
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = translations[lang][el.getAttribute('data-i18n-placeholder')]);
+            settingsPopup.classList.remove('active');
+        }
+
+        function switchPage(pageId, navElement) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            navElement.classList.add('active');
+            document.querySelectorAll('.page-section').forEach(section => section.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+            const activeSection = document.getElementById('page-' + pageId);
+            const scrollContainer = activeSection.querySelector('.scroll-container');
+            if(scrollContainer) scrollContainer.scrollTop = 0;
+        }
+
+        function downloadFile(fileName) {
+            alert(`Starting download for: ${fileName}`);
+        }
+
+        // --- دوال عرض المكونات ---
+        function renderComponents() {
+            const grid = document.getElementById('componentsGrid');
+            grid.innerHTML = '';
+            
+            const items = componentsData[currentComponentTab];
+            const start = (currentPage - 1) * ITEMS_PER_PAGE;
+            const end = start + ITEMS_PER_PAGE;
+            const pageItems = items.slice(start, end);
+            
+            pageItems.forEach((comp, idx) => {
+                const globalIdx = start + idx;
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.onclick = () => showCode(currentComponentTab, globalIdx);
+                card.innerHTML = `
+                    <div class="component-preview">${comp.preview}</div>
+                    <div class="card-info">
+                        <div class="card-title">${comp.name}</div>
+                        <div style="font-size: 11px; color: var(--muted-text);">Tap to copy code</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            
+            updatePagination();
+        }
+
+        function updatePagination() {
+            const items = componentsData[currentComponentTab];
+            const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
+            document.getElementById('pageInfo').textContent = `Page ${currentPage} / ${totalPages}`;
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages;
+        }
+
+        function switchComponentTab(tab, btn) {
+            currentComponentTab = tab;
+            currentPage = 1;
+            
+            document.querySelectorAll('.comp-tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            
+            renderComponents();
+        }
+
+        function changeComponentPage(direction) {
+            const items = componentsData[currentComponentTab];
+            const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
+            const newPage = currentPage + direction;
+            
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                renderComponents();
+                document.querySelector('#page-components .scroll-container').scrollTop = 0;
+            }
+        }
+
+        function showCode(category, index) {
+            currentComponent = componentsData[category][index];
+            document.getElementById('modalTitle').textContent = currentComponent.name;
+            document.getElementById('htmlCode').textContent = currentComponent.html;
+            document.getElementById('cssCode').textContent = currentComponent.css;
+            codeModal.classList.add('active');
+        }
+
+        function switchCodeTab(type) {
+            document.querySelectorAll('.code-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.code-section').forEach(section => section.classList.remove('active'));
+            
+            if (type === 'html') {
+                document.querySelector('.code-tab:first-child').classList.add('active');
+                document.getElementById('html-section').classList.add('active');
+            } else {
+                document.querySelector('.code-tab:last-child').classList.add('active');
+                document.getElementById('css-section').classList.add('active');
+            }
+        }
+
+        function copyCode(type) {
+            const text = type === 'html' ? currentComponent.html : currentComponent.css;
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = event.target.closest('.copy-btn');
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '✓ Copied!';
+                btn.classList.add('copied');
+                showToast(`${type.toUpperCase()} Copied!`);
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        function closeModal() {
+            codeModal.classList.remove('active');
+        }
+
+        function showAbout() {
+            aboutModal.classList.add('active');
+        }
+
+        function closeAbout() {
+            aboutModal.classList.remove('active');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // --- قاموس الترجمات ---
+        const translations = {
+            en: { appName: "NexusFlow", searchPlaceholder: "Search...", language: "Language", darkMode: "Dark Mode", contactCompany: "Contact Company", apps: "Apps", sites: "Sites", components: "Components", settings: "Settings", bookmarks: "Bookmarks", support: "Technical Support", about: "About Application", prev: "Prev", next: "Next" },
+            ar: { appName: "نكسوس فلو", searchPlaceholder: "بحث...", language: "اللغة", darkMode: "الوضع الليلي", contactCompany: "تواصل معنا", apps: "التطبيقات", sites: "المواقع", components: "المكونات", settings: "الإعدادات", bookmarks: "المحفوظات", support: "الدعم الفني", about: "حول التطبيق", prev: "السابق", next: "التالي" },
+            es: { appName: "NexusFlow", searchPlaceholder: "Buscar...", language: "Idioma", darkMode: "Modo Oscuro", contactCompany: "Contactar Empresa", apps: "Apps", sites: "Sitios", components: "Componentes", settings: "Ajustes", bookmarks: "Marcadores", support: "Soporte Técnico", about: "Acerca de la App", prev: "Ant", next: "Sig" },
+            fr: { appName: "NexusFlow", searchPlaceholder: "Rechercher...", language: "Langue", darkMode: "Mode Sombre", contactCompany: "Contacter l'entreprise", apps: "Apps", sites: "Sites", components: "Composants", settings: "Paramètres", bookmarks: "Signets", support: "Support Technique", about: "À propos de l'App", prev: "Préc", next: "Suiv" }
+        };
+
+        // --- إغلاق Modal عند النقر خارجها ---
+        codeModal.addEventListener('click', (e) => {
+            if (e.target === codeModal) closeModal();
+        });
+        aboutModal.addEventListener('click', (e) => {
+            if (e.target === aboutModal) closeAbout();
+        });
+
+        // --- بدء التشغيل ---
+        renderComponents();
+    </script>
+</body>
+</html>
